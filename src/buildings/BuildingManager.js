@@ -63,18 +63,32 @@ export class BuildingManager {
     };
     if (id === 'campfire') {
       // stone ring visual
+      const stoneTex = sharedClone(THREE, 'stone', 1.2);
       const ring = new THREE.Group();
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2;
-        const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), new THREE.MeshStandardMaterial({ color: '#4a4a4a' }));
-        s.position.set(Math.cos(a) * 0.9, 0.12, Math.sin(a) * 0.9);
+      const ringMat = new THREE.MeshStandardMaterial({ color: '#55504a', roughness: 0.95, map: stoneTex, bumpMap: stoneTex, bumpScale: 0.05 });
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.23, 1), ringMat);
+        s.position.set(Math.cos(a) * 0.9, 0.14, Math.sin(a) * 0.9);
+        s.castShadow = true; s.receiveShadow = true;
         ring.add(s);
       }
       ring.position.y = 0.05;
       mesh.add(ring);
-      piece.campfireGlow = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff8844, transparent: true, opacity: 0.85 }));
-      piece.campfireGlow.position.set(0, 0.35, 0);
-      mesh.add(piece.campfireGlow);
+      // animated flame: outer teardrop + inner core
+      const outer = new THREE.Mesh(
+        new THREE.ConeGeometry(0.46, 0.95, 8, 2),
+        new THREE.MeshStandardMaterial({ color: 0xff7a30, emissive: 0xff5a1a, emissiveIntensity: 0.9, transparent: true, opacity: 0.86, roughness: 0.6 })
+      );
+      outer.position.set(0, 0.62, 0);
+      const inner = new THREE.Mesh(
+        new THREE.ConeGeometry(0.22, 0.65, 7),
+        new THREE.MeshStandardMaterial({ color: 0xffcf5e, emissive: 0xffca4e, emissiveIntensity: 1.6, transparent: true, opacity: 0.95 })
+      );
+      inner.position.set(0, 0.55, 0);
+      mesh.add(outer, inner);
+      piece.campfireGlow = outer;   // keep ref for legacy animation path (pulse in Game loop)
+      piece.campfireFlame = { outer, inner };
     }
     if (id === 'chest') piece.chest = { slots: new Array(8).fill(null) };
     if (id === 'furnace') {
@@ -244,9 +258,13 @@ export class BuildingManager {
   update(t, fireLightPool) {
     // campfire flicker
     for (const p of this.pieces) {
-      if (p.campfireGlow) {
-        p.campfireGlow.material.opacity = 0.6 + Math.sin(t * 8 + p.gx) * 0.22;
-        p.campfireGlow.scale.setScalar(0.9 + Math.sin(t * 7 + p.gz) * 0.25);
+      if (p.campfireFlame) {
+        const { outer, inner } = p.campfireFlame;
+        const flick = Math.sin(t * 8 + p.gx) * 0.5 + Math.sin(t * 13 + p.gz) * 0.5;
+        outer.material.opacity = 0.62 + flick * 0.2;
+        outer.scale.set(0.92 + flick * 0.12, 1 + Math.sin(t * 6 + p.gz) * 0.18, 0.92 + flick * 0.12);
+        inner.scale.setScalar(0.85 + flick * 0.25);
+        inner.material.opacity = 0.8 + flick * 0.2;
       }
       if (p.furnaceGlow) {
         p.furnaceGlow.material.opacity = 0.6 + Math.sin(t * 5 + p.gx * 2) * 0.3;

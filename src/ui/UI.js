@@ -867,19 +867,23 @@ export class UI {
 
   // ---------- help ----------
   _renderHelp(body) {
+    const b = this.game._bindings;
+    const key = (id) => formatCodeList(this.game._actionCodes(id));
     body.innerHTML = `
       <div style="font-size:13px;line-height:1.9">
         <p><b style="color:var(--gold)">Goal:</b> Survive, thrive and build a settlement in this ancient world.</p>
         <ul style="padding-left:18px;line-height:1.8">
           <li>🌾 Gather: trees → wood · rocks → stone/flint · bushes → berries · herbs → herbs · swamp → clay · river → fish</li>
-          <li>⚔️ Craft tools & weapons (C) — they consume durability per use</li>
-          <li>🛠 Build campfires, chests and workbenches (B) — a chest stores your inventory</li>
+          <li>⚔️ Craft tools & weapons — they consume durability per use</li>
+          <li>🛠 Build campfires, chests and workbenches — a chest stores your inventory</li>
           <li>🦌 Hunt animals — carcass is harvestable to meat, hide, bone</li>
           <li>🤝 Meet tribes — talk, trade, join. Reputation matters.</li>
           <li>🌙 Night is dangerous — campfires ward off darkness, armor protects you</li>
           <li>💾 Progress autosaves every 30 seconds</li>
         </ul>
-        <p style="color:var(--text-dim)">Keys: WASD move · Shift sprint · Space jump · Ctrl crouch · LMB attack · E interact · B build · C craft · I inventory · M map</p>
+        <p style="color:var(--text-dim)">
+          ${key('moveForward')} move · ${key('sprint')} sprint · ${key('jump')} jump · ${key('crouch')} crouch · LMB attack · ${key('interact')} interact · ${key('building')} build · ${key('crafting')} craft · ${key('inventory')} inventory · ${key('map')} map · 1–9 hotbar
+        </p>
       </div>
     `;
   }
