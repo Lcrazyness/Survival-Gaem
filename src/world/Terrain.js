@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../core/Config.js';
 import { BIOMES } from './Biomes.js';
 import { mulberry32 } from '../core/RNG.js';
+import { sharedClone } from '../core/Textures.js';
 
 const PALETTE_VAR = 0.05;
 
@@ -18,8 +19,12 @@ export class Terrain {
     const N = world.cells;
     this.chunkCols = Math.ceil(N / this.chunkSize);
     this.chunkRows = Math.ceil(N / this.chunkSize);
+    const speckle = sharedClone(THREE, 'groundSpeckle', 6);
     this.material = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 1, metalness: 0, flatShading: false,
+      map: speckle,
+      bumpMap: speckle,
+      bumpScale: 0.08,
     });
     this.material.shadowSide = THREE.FrontSide;
     // How many new chunks we build per frame. Spreading the initial chunk

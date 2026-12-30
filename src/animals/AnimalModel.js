@@ -1,8 +1,9 @@
-// Stylized low-poly animal models built from primitives.
+// Stylized animal models built from primitives + fur-textured materials.
 import * as THREE from 'three';
+import { sharedClone } from '../core/Textures.js';
 
 function mat(color, rough = 0.9) {
-  return new THREE.MeshStandardMaterial({ color, roughness: rough, flatShading: true });
+  return new THREE.MeshStandardMaterial({ color, roughness: rough });
 }
 
 export function buildAnimalModel(THREE, type) {
@@ -15,9 +16,20 @@ export function buildAnimalModel(THREE, type) {
     bear: 0x5a4028, mammoth: 0x6b5740, crocodile: 0x3e6a3f, goat: 0x7a6a5c, bird: 0x8a8276,
   }[type] ?? 0x8a7a5f;
 
-  const mat = mat0(bodyColor);
-  const darkMat = mat0(shade(bodyColor, -25));
-  const white = mat0(0xe8e0cf);
+  // shared fur texture (re-tinted per species via material color)
+  const furTex = sharedClone(THREE, 'fur', 1.6);
+  const mat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.92, map: furTex });
+  const darkMat = new THREE.MeshStandardMaterial({ color: shade(bodyColor, -30), roughness: 0.95, map: furTex });
+  const white = new THREE.MeshStandardMaterial({ color: 0xe8e0cf, roughness: 0.75 });
+
+  const eyes = (cx, cy, forward, r = 0.05) => {
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x140f0c, roughness: 0.25, metalness: 0.18 });
+    for (const sgn of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), eyeMat);
+      eye.position.set(sgn * Math.abs(cx), cy, forward);
+      g.add(eye);
+    }
+  };
 
   if (type === 'deer') {
     set(new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.9, 4, 8), mat), 0, 0.95, 0);
@@ -118,12 +130,21 @@ export function buildAnimalModel(THREE, type) {
   } else {
     set(new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 0.6, 4, 8), mat), 0, 0.9, 0);
   }
+  if (type !== 'bird' && type !== 'crocodile') {
+    if (type === 'rabbit') { eyes(0.085, 0.55, 0.5, 0.035); }
+    else if (type === 'deer') { eyes(0.09, 2.12, 0.95, 0.045); }
+    else if (type === 'goat') { eyes(0.08, 2.06, 0.96, 0.04); }
+    else if (type === 'boar') { eyes(0.16, 1.06, 0.92, 0.045); }
+    else if (type === 'wolf' || type === 'dire_wolf') { eyes(0.11, 1.58, 0.97, 0.05); }
+    else if (type === 'bear') { eyes(0.13, 1.72, 0.82, 0.055); }
+    else if (type === 'mammoth') { eyes(0.34, 2.95, 1.45, 0.06); }
+  }
+
   g.userData.type = type;
   return g;
 }
 
 let legPositions = [];
-function mat0(color) { return new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true }); }
 function shade(hex, amt) {
   // amt negative darker
   const n = parseInt(hex.toString(16).padStart(6, '0'), 16);

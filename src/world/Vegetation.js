@@ -2,15 +2,23 @@
 import * as THREE from 'three';
 import { CONFIG } from '../core/Config.js';
 import { mulberry32, hashSeed, pick } from '../core/RNG.js';
+import { getTextures, sharedClone } from '../core/Textures.js';
 
 // Shared geometries/materials (created once per renderer)
 let GEO = null;
 const matCache = new Map();
 
-function mat(THREE, color, roughness = 0.9) {
-  const key = color + '_' + roughness;
+function mat(THREE, color, roughness = 0.9, map = null, repeat = 1) {
+  const mapKey = map?._key ?? 'none';
+  const key = color + '_' + roughness + '_' + mapKey + '_' + repeat;
   if (matCache.has(key)) return matCache.get(key);
-  const m = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0 });
+  const tex = map ? sharedClone(THREE, map._textureId, repeat) : null;
+  const m = new THREE.MeshStandardMaterial({
+    color, roughness, metalness: 0,
+    map: tex,
+    bumpMap: tex,
+    bumpScale: tex ? 0.06 : 0,
+  });
   matCache.set(key, m);
   return m;
 }
@@ -18,17 +26,17 @@ function mat(THREE, color, roughness = 0.9) {
 export function getGeo(THREE) {
   if (GEO) return GEO;
   GEO = {
-    trunk: new THREE.CylinderGeometry(0.28, 0.38, 1.0, 7),
-    trunkH: new THREE.CylinderGeometry(0.34, 0.46, 1.0, 7),
-    cone: new THREE.ConeGeometry(1.0, 1.0, 7),
-    canopy: new THREE.IcosahedronGeometry(1.0, 0),
-    canopyFlat: new THREE.IcosahedronGeometry(1.0, 0),
-    rock: new THREE.DodecahedronGeometry(1.0, 0),
-    bush: new THREE.IcosahedronGeometry(1.0, 1),
-    grass: new THREE.ConeGeometry(0.09, 1.0, 4),
-    mushroom: new THREE.ConeGeometry(0.28, 0.5, 6),
-    trunkLarge: new THREE.CylinderGeometry(0.8, 1.0, 1.0, 8),
-    canopyLarge: new THREE.IcosahedronGeometry(1.0, 1),
+    trunk: new THREE.CylinderGeometry(0.28, 0.40, 1.0, 10),
+    trunkH: new THREE.CylinderGeometry(0.34, 0.46, 1.0, 10),
+    cone: new THREE.ConeGeometry(1.0, 1.0, 9, 2),
+    canopy: new THREE.IcosahedronGeometry(1.0, 1),
+    canopyFlat: new THREE.IcosahedronGeometry(1.0, 1),
+    rock: new THREE.DodecahedronGeometry(1.0, 1),
+    bush: new THREE.IcosahedronGeometry(1.0, 2),
+    grass: new THREE.ConeGeometry(0.09, 1.0, 5),
+    mushroom: new THREE.ConeGeometry(0.28, 0.5, 8),
+    trunkLarge: new THREE.CylinderGeometry(0.8, 1.0, 1.0, 10),
+    canopyLarge: new THREE.IcosahedronGeometry(1.0, 2),
   };
   return GEO;
 }
@@ -295,18 +303,19 @@ export class VegetationSystem {
 
   _renderTree(type, list, geo, mat, THREE, meshes, M, Q, S, P) {
     const treeDef = {
-      pine:    { h: 6.2, trunkR: 0.42, canopyR: 2.1, canopyH: 3.4, color: '#2d6a34', trunk: '#5a3d2a', stages: 3 },
-      spruce:  { h: 5.8, trunkR: 0.38, canopyR: 1.9, canopyH: 3.0, color: '#274e31', trunk: '#4a3526', stages: 3 },
-      birch:   { h: 5.4, trunkR: 0.34, canopyR: 2.3, canopyH: 2.6, color: '#5c8a4a', trunk: '#8a8378', stages: 2 },
-      jungle:  { h: 6.4, trunkR: 0.44, canopyR: 2.8, canopyH: 2.9, color: '#2e7a44', trunk: '#4d3b2a', stages: 3 },
-      mangrove:{ h: 4.6, trunkR: 0.42, canopyR: 2.3, canopyH: 2.5, color: '#2f6b44', trunk: '#3d2e22', stages: 2 },
-      palm:    { h: 5.2, trunkR: 0.26, canopyR: 2.2, canopyH: 1.1, color: '#3f8a3a', trunk: '#6b5030', stages: 1 },
-    }[type] || { h: 5.5, trunkR: 0.4, canopyR: 2.0, canopyH: 3.0, color: '#3c6a38', trunk: '#5a3d2a', stages: 3 };
+      pine:    { h: 6.2, trunkR: 0.42, canopyR: 2.1, canopyH: 3.4, color: '#2d6a34', trunk: '#4a3220', stages: 3, leaf: 'leafSpruce' },
+      spruce:  { h: 5.8, trunkR: 0.38, canopyR: 1.9, canopyH: 3.0, color: '#274e31', trunk: '#40301f', stages: 3, leaf: 'leafSpruce' },
+      birch:   { h: 5.4, trunkR: 0.34, canopyR: 2.3, canopyH: 2.6, color: '#5c8a4a', trunk: '#8a8378', stages: 2, leaf: 'leafGreen' },
+      jungle:  { h: 6.4, trunkR: 0.44, canopyR: 2.8, canopyH: 2.9, color: '#2e7a44', trunk: '#4d3b2a', stages: 3, leaf: 'leafGreen' },
+      mangrove:{ h: 4.6, trunkR: 0.42, canopyR: 2.3, canopyH: 2.5, color: '#2f6b44', trunk: '#3d2e22', stages: 2, leaf: 'leafGreen' },
+      palm:    { h: 5.2, trunkR: 0.26, canopyR: 2.2, canopyH: 1.1, color: '#3f8a3a', trunk: '#6b5030', stages: 1, leaf: 'leafPalm' },
+    }[type] || { h: 5.5, trunkR: 0.4, canopyR: 2.0, canopyH: 3.0, color: '#3c6a38', trunk: '#5a3d2a', stages: 3, leaf: 'leafGreen' };
 
+    const TX = getTextures(THREE);
     const trunkGeo = geo.trunk;
     const canopyGeo = type === 'palm' ? geo.canopyFlat : geo.cone;
-    const trunkMat = mat(THREE, treeDef.trunk, 0.95);
-    const canopyMat = mat(THREE, treeDef.color, 0.9);
+    const trunkMat = mat(THREE, treeDef.trunk, 0.95, TX.bark, 1.5);
+    const canopyMat = mat(THREE, treeDef.color, 0.88, TX[treeDef.leaf] ?? TX.leafGreen, 2.4);
     const trunkMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, list.length);
     const canopyMesh = new THREE.InstancedMesh(canopyGeo, canopyMat, list.length);
     for (let i = 0; i < list.length; i++) {
@@ -354,16 +363,17 @@ export class VegetationSystem {
   }
 
   _renderSmallNode(type, list, geo, mat, THREE, meshes, M, Q, S, P) {
-    let geoM, matColor, count = list.length;
+    const TX = getTextures(THREE);
+    let geoM, matColor, count = list.length, map = null, repeat = 1;
     if (type === 'crystal') { geoM = geo.rock; matColor = '#3aa8b8'; }
-    else if (type === 'rock') { geoM = geo.rock; matColor = '#78746c'; }
-    else if (type === 'bush') { geoM = geo.bush; matColor = '#3c7a3a'; }
-    else if (type === 'herb') { geoM = geo.grass; matColor = '#3aa04a'; }
+    else if (type === 'rock') { geoM = geo.rock; matColor = '#8a857c'; map = TX.rock; repeat = 1.4; }
+    else if (type === 'bush') { geoM = geo.bush; matColor = '#3c7a3a'; map = TX.leafGreen; repeat = 1.8; }
+    else if (type === 'herb') { geoM = geo.grass; matColor = '#3aa04a'; map = TX.grass; repeat = 1.2; }
     else if (type === 'mushroom') { geoM = geo.mushroom; matColor = '#c8552e'; }
-    else if (type === 'clay') { geoM = geo.bush; matColor = '#a06948'; }
-    else if (type === 'fiber') { geoM = geo.grass; matColor = '#c9b178'; }
-    else { geoM = geo.canopy; matColor = '#3c7a3a'; }
-    const mesh = new THREE.InstancedMesh(geoM, mat(THREE, matColor, 0.95), Math.max(1, count));
+    else if (type === 'clay') { geoM = geo.bush; matColor = '#a06948'; map = TX.groundSpeckle; repeat = 1.6; }
+    else if (type === 'fiber') { geoM = geo.grass; matColor = '#c9b178'; map = TX.grass; repeat = 1.2; }
+    else { geoM = geo.canopy; matColor = '#3c7a3a'; map = TX.leafGreen; repeat = 1.8; }
+    const mesh = new THREE.InstancedMesh(geoM, mat(THREE, matColor, 0.95, map, repeat), Math.max(1, count));
     for (let i = 0; i < count; i++) {
       const n = list[i];
       const s = n.scale;

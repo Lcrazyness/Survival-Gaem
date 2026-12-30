@@ -3,6 +3,7 @@ import { drawIcon } from './ItemIcon.js';
 import { ITEMS, RARITY } from '../inventory/Items.js';
 import { RECIPES, STATIONS, TIERS, BUILDING_PIECES } from '../crafting/Recipes.js';
 import { QuestTracker, QUESTS } from '../progression/Quests.js';
+import { BINDING_DEFS, keyLabel, formatCodeList } from '../core/Bindings.js';
 import './ui.css';
 
 export class UI {
@@ -65,15 +66,17 @@ export class UI {
     root.appendChild(panel);
 
     // main menu
-    const menu = document.createElement('div'); menu.id = 'main-menu';
+    const menu = document.createElement('div'); menu.id = 'main-menu'; menu.className = 'hidden';
     menu.innerHTML = `
-      <h1>SURVIVAL <span style="color:#e0a850">GAEM</span></h1>
-      <p class="subtitle">A Prehistoric Open-World Survival</p>
-      <button class="btn primary menu-btn" id="btn-play">⚔&nbsp;&nbsp;New World</button>
-      <button class="btn menu-btn" id="btn-continue">▶&nbsp;&nbsp;Continue</button>
-      <button class="btn menu-btn" id="btn-settings">⚙&nbsp;&nbsp;Settings</button>
-      <button class="btn menu-btn" id="btn-credits">◆&nbsp;&nbsp;Credits</button>
-      <p id="load-slots" style="margin-top:18px; font-size:12px; color:#a89f86;"></p>
+      <div class="menu-inner">
+        <h1>SURVIVAL <span style="color:#e0a850">GAEM</span></h1>
+        <p class="subtitle">A Prehistoric Open-World Survival</p>
+        <button class="btn primary menu-btn" id="btn-play">⚔&nbsp;&nbsp;New World</button>
+        <button class="btn menu-btn" id="btn-continue">▶&nbsp;&nbsp;Continue</button>
+        <button class="btn menu-btn" id="btn-settings">⚙&nbsp;&nbsp;Settings</button>
+        <button class="btn menu-btn" id="btn-credits">◆&nbsp;&nbsp;Credits</button>
+        <p id="load-slots" style="margin-top:18px; font-size:12px; color:#a89f86;"></p>
+      </div>
     `;
     root.appendChild(menu);
 
@@ -116,6 +119,18 @@ export class UI {
   }
 
   _bind() {
+    this._capturingBind = false;
+    this._captureCtx = null;
+    window.addEventListener('keydown', (e) => {
+      if (!this._capturingBind) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.repeat) return;
+      const ctx = this._captureCtx;
+      this._releaseCapture();
+      if (e.code === 'Escape') { this.showPanel('settings'); return; }
+      if (ctx) this.game.setBinding(ctx.actionId, e.code);
+      this.showPanel('settings');
+    }, true);
     this._el['btn-play']?.addEventListener('click', () => { this.game.audio?.ui_click(); this.game.showNewWorld(); });
     this._el['btn-continue']?.addEventListener('click', () => { this.game.audio?.ui_click(); this.game.showSaveSlots(); });
     this._el['btn-settings']?.addEventListener('click', () => { this.game.audio?.ui_click(); this.showPanel('settings'); });
@@ -682,30 +697,89 @@ export class UI {
   }
 
   // ---------- settings ----------
+  beginCapture(actionId, btn) {
+    this._capturingBind = true;
+    this._captureCtx = { actionId };
+    if (btn) { btn.textContent = 'Press a key…'; btn.classList.add('kb-key--capturing'); btn.setAttribute('aria-busy', 'true'); }
+  }
+  _releaseCapture() {
+    this._capturingBind = false;
+    this._captureCtx = null;
+  }
+
   _renderSettings(body) {
-    const cfg = this.game.settings;
-    body.innerHTML = `
-      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px">
-        <label>Camera sensitivity <input type="range" min="0.5" max="3" step="0.1" value="${cfg.sensitivity}" id="set-sens" style="width:260px"/></label>
+    const game = this.game;
+    const cfg = game.settings;
+    const bindings = game._bindings;
+
+    let html = `
+      <div class="set-section">General</div>
+      <div class="set-grid">
+        <label>Camera sensitivity
+          <input type="range" min="0.5" max="3" step="0.1" value="${cfg.sensitivity}" id="set-sens" />
+          <span class="set-val" id="set-sens-val">${cfg.sensitivity.toFixed(1)}</span>
+        </label>
         <label>Graphics quality
           <select id="set-quality" class="btn" style="padding:6px"><option value="low" ${cfg.quality === 'low' ? 'selected' : ''}>Low</option><option value="medium" ${cfg.quality === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${cfg.quality === 'high' ? 'selected' : ''}>High</option></select>
         </label>
         <label>Camera mode
           <button class="btn small" id="set-cam">${cfg.camera === 'first' ? 'First-person' : 'Third-person'}</button>
         </label>
-        <label>Sound<button class="btn small" id="set-sound">${cfg.sound ? 'On' : 'Off'}</button></label>
-        <label>Show quest tracker <input type="checkbox" id="set-tracker" ${cfg.tracker ? 'checked' : ''}/></label>
-        <div style="font-size:11px;color:var(--text-dim);margin-top:10px">Keyboard: WASD move · Shift sprint · Space jump · Ctrl crouch · LMB attack · E interact · I inventory · C craft · B build · Esc menu</div>
+        <label>Sound
+          <button class="btn small" id="set-sound">${cfg.sound ? 'On' : 'Off'}</button>
+        </label>
+        <label>Show quest tracker
+          <input type="checkbox" id="set-tracker" ${cfg.tracker ? 'checked' : ''}/>
+        </label>
+        <label>Invert mouse Y
+          <input type="checkbox" id="set-invert" ${cfg.invertLook ? 'checked' : ''}/>
+        </label>
+        <label>Fullscreen
+          <button class="btn small" id="set-fullscreen">${cfg.fullscreen ? 'On' : 'Off'}</button>
+        </label>
       </div>
+      <div class="set-section">Keybinds</div>
+      <div class="kb-list">`;
+
+    for (const def of BINDING_DEFS) {
+      const codes = bindings[def.id] ?? def.codes;
+      const inUse = codes.length > 1 ? 'all' : 'one';
+      html += `<div class="kb-row">
+        <span class="kb-label">${def.label}</span>
+        <button class="kb-key" data-action="${def.id}" title="Click to rebind">${formatCodeList(codes)}${inUse === 'all' && codes.length > 1 ? '<span class="kb-alt">+</span>' : ''}</button>
+      </div>`;
+    }
+    html += `</div>
+      <div class="kb-footer">
+        <button class="btn small danger" id="set-kb-reset">Reset to default bindings</button>
+      </div>
+      <div class="kb-note">Click a key badge, then press the new key. Press <b>Esc</b> to cancel. Bindings are saved automatically.</div>
     `;
-    body.querySelector('#set-sens').addEventListener('input', (e) => this.game.settings.sensitivity = +e.target.value);
+
+    body.innerHTML = html;
+
+    body.querySelector('#set-sens').addEventListener('input', (e) => {
+      cfg.sensitivity = +e.target.value;
+      const v = body.querySelector('#set-sens-val'); if (v) v.textContent = (+e.target.value).toFixed(1);
+      if (game.cameraRig) game.cameraRig.sensitivity = 0.0028 * cfg.sensitivity;
+      game._saveSettings();
+    });
     body.querySelector('#set-quality').value = cfg.quality;
-    body.querySelector('#set-quality').addEventListener('change', (e) => this.game.setQuality(e.target.value));
-    body.querySelector('#set-cam').addEventListener('click', () => { this.game.toggleCamera(); this._renderSettings(body); });
-    body.querySelector('#set-sound').addEventListener('click', () => { this.game.settings.sound = !this.game.settings.sound; this._renderSettings(body); });
+    body.querySelector('#set-quality').addEventListener('change', (e) => game.setQuality(e.target.value));
+    body.querySelector('#set-fullscreen')?.addEventListener('click', () => { game.toggleFullscreen(); this.showPanel('settings'); });
+    body.querySelector('#set-cam').addEventListener('click', () => { game.toggleCamera(); this.showPanel('settings'); });
+    body.querySelector('#set-sound').addEventListener('click', () => { cfg.sound = !cfg.sound; game._saveSettings(); this.showPanel('settings'); });
     const tracker = body.querySelector('#set-tracker');
     tracker.checked = cfg.tracker;
-    tracker.addEventListener('change', (e) => this.game.settings.tracker = e.target.checked);
+    tracker.addEventListener('change', (e) => { cfg.tracker = e.target.checked; game._saveSettings(); });
+    const invert = body.querySelector('#set-invert');
+    invert.checked = !!cfg.invertLook;
+    invert.addEventListener('change', (e) => { cfg.invertLook = e.target.checked; game._saveSettings(); });
+
+    body.querySelectorAll('button[data-action]').forEach(btn => {
+      btn.addEventListener('click', () => this.beginCapture(btn.dataset.action, btn));
+    });
+    body.querySelector('#set-kb-reset')?.addEventListener('click', () => { game.resetBindings(); this.showPanel('settings'); });
   }
 
   _renderCredits(body) {
@@ -793,19 +867,23 @@ export class UI {
 
   // ---------- help ----------
   _renderHelp(body) {
+    const b = this.game._bindings;
+    const key = (id) => formatCodeList(this.game._actionCodes(id));
     body.innerHTML = `
       <div style="font-size:13px;line-height:1.9">
         <p><b style="color:var(--gold)">Goal:</b> Survive, thrive and build a settlement in this ancient world.</p>
         <ul style="padding-left:18px;line-height:1.8">
           <li>🌾 Gather: trees → wood · rocks → stone/flint · bushes → berries · herbs → herbs · swamp → clay · river → fish</li>
-          <li>⚔️ Craft tools & weapons (C) — they consume durability per use</li>
-          <li>🛠 Build campfires, chests and workbenches (B) — a chest stores your inventory</li>
+          <li>⚔️ Craft tools & weapons — they consume durability per use</li>
+          <li>🛠 Build campfires, chests and workbenches — a chest stores your inventory</li>
           <li>🦌 Hunt animals — carcass is harvestable to meat, hide, bone</li>
           <li>🤝 Meet tribes — talk, trade, join. Reputation matters.</li>
           <li>🌙 Night is dangerous — campfires ward off darkness, armor protects you</li>
           <li>💾 Progress autosaves every 30 seconds</li>
         </ul>
-        <p style="color:var(--text-dim)">Keys: WASD move · Shift sprint · Space jump · Ctrl crouch · LMB attack · E interact · B build · C craft · I inventory · M map</p>
+        <p style="color:var(--text-dim)">
+          ${key('moveForward')} move · ${key('sprint')} sprint · ${key('jump')} jump · ${key('crouch')} crouch · LMB attack · ${key('interact')} interact · ${key('building')} build · ${key('crafting')} craft · ${key('inventory')} inventory · ${key('map')} map · 1–9 hotbar
+        </p>
       </div>
     `;
   }

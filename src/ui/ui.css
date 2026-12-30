@@ -23,11 +23,50 @@ html, body { user-select: none; -webkit-user-select: none; }
 .btn.small { padding: 4px 10px; font-size: 12px; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 
-/* Main menu */
-#main-menu { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 35%, rgba(60,74,58,0.55), rgba(6,8,6,0.94) 75%); pointer-events: auto; }
-#main-menu h1 { font-size: clamp(2.4rem, 7vw, 4.6rem); margin: 0; letter-spacing: 6px; font-weight: 800; color: var(--gold); text-shadow: 0 0 30px rgba(224,168,80,0.4), 0 4px 14px #000; }
-#main-menu .subtitle { color: var(--text-dim); letter-spacing: 6px; margin: 14px 0 46px; font-size: 13px; text-transform: uppercase; }
-#main-menu .menu-btn { width: min(320px, 72vw); padding: 13px 0; margin: 8px 0; font-size: 17px; text-align: center; display: block; }
+/* Main menu — hero background with overflow-safe scrolling */
+#main-menu {
+  position: absolute; inset: 0; pointer-events: auto; overflow-y: auto;
+  display: flex; flex-direction: column; justify-content: center;
+  background-image: linear-gradient(180deg, rgba(8,10,8,0.30) 0%, rgba(6,8,6,0.66) 52%, rgba(4,6,4,0.94) 100%), url('./img/menu-bg.jpg');
+  background-size: cover; background-position: center 32%;
+}
+.menu-inner {
+  margin: auto; display: flex; flex-direction: column; align-items: center;
+  padding: 32px 16px 40px; max-width: 560px; width: 100%;
+}
+#main-menu h1 { font-size: clamp(2.2rem, 7vw, 4.4rem); margin: 0; letter-spacing: 6px; font-weight: 800; color: var(--gold); text-shadow: 0 0 30px rgba(224,168,80,0.4), 0 4px 14px #000; }
+#main-menu .subtitle { color: #d8cfb5; letter-spacing: 6px; margin: 14px 0 34px; font-size: 13px; text-transform: uppercase; text-shadow: 0 1px 8px rgba(0,0,0,0.8); }
+#main-menu .menu-btn {
+  width: min(320px, 72vw); padding: 13px 0; margin: 8px 0; font-size: 17px; text-align: center; display: block;
+  background: linear-gradient(180deg, rgba(20,26,20,0.80), rgba(12,16,12,0.88)); backdrop-filter: blur(4px);
+  border: 1px solid #4a4238;
+}
+#main-menu .menu-btn.primary {
+  background: linear-gradient(180deg, #e8b45c, #cf8a34); border-color: #c88f3e; color: #1a1a1a;
+  font-weight: 800; text-shadow: none;
+}
+#main-menu .menu-btn.primary:hover { color: #000; box-shadow: 0 8px 26px rgba(224,168,80,0.35); }
+#main-menu #load-slots { color: #cbbc9c; text-shadow: 0 1px 4px #000; }
+
+/* settings panel — general rows */
+.set-section { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); margin: 16px 0 8px; border-bottom: 1px solid rgba(224,168,80,0.25); padding-bottom: 4px; }
+.set-section:first-child { margin-top: 0; }
+.set-grid { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.set-grid > label { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: rgba(0,0,0,0.32); padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06); }
+.set-grid input[type="range"] { width: 200px; accent-color: var(--gold); }
+.set-val { color: var(--text-dim); font-size: 12px; min-width: 30px; text-align: right; }
+
+/* keybind rows */
+.kb-list { display: flex; flex-direction: column; gap: 5px; }
+.kb-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(0,0,0,0.32); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 6px 12px; font-size: 12px; }
+.kb-label { color: var(--text); }
+.kb-key { min-width: 124px; text-align: center; padding: 5px 12px; font-size: 12px; font-weight: 600; letter-spacing: 0.6px; background: #1c211c; border: 1px solid #4a4238; color: #ffe9c4; border-radius: 7px; cursor: pointer; font-family: inherit; }
+.kb-key:hover { border-color: var(--gold); color: var(--gold); }
+.kb-key--capturing { border-color: #6ec86e; color: #6ec86e; animation: kbPulse 0.9s ease-in-out infinite; }
+@keyframes kbPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(110,200,110,0.35); } 50% { box-shadow: 0 0 14px 2px rgba(110,200,110,0.35); } }
+.kb-alt { color: var(--text-dim); font-weight: 400; margin-left: 4px; }
+.kb-footer { display: flex; justify-content: flex-end; margin-top: 12px; }
+.kb-note { margin-top: 10px; font-size: 11px; color: var(--text-dim); line-height: 1.5; }
 
 /* HUD */
 #hud { position: absolute; inset: 0; pointer-events: none; }

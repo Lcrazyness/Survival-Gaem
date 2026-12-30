@@ -9,6 +9,10 @@ const NIGHT_COLOR = new THREE.Color(0x2a3a6a);
 const FOG_DAY = new THREE.Color(0xbdd3e2);
 const FOG_DUSK = new THREE.Color(0xe0b088);
 const FOG_NIGHT = new THREE.Color(0x1a2238);
+const DAY_SKY_TOP = new THREE.Color(0x6fb3e8);
+const DAY_SKY_HORIZON = new THREE.Color(0xf7e2b8);
+const NIGHT_SKY_TOP = new THREE.Color(0x060a18);
+const NIGHT_SKY_HORIZON = new THREE.Color(0x131a2c);
 
 export class Environment {
   constructor(scene, camera, renderer) {
@@ -58,10 +62,51 @@ export class Environment {
 
     this.scene.fog = new THREE.Fog(0xbdd3e2, 60, 420);
     this.scene.background = new THREE.Color(0xbdd3e2);
-    this.sky = new THREE.Mesh(
-      new THREE.SphereGeometry(1400, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0x87b5d6, side: THREE.BackSide, fog: false })
-    );
+    this.skyUniforms = {
+      topColor: { value: new THREE.Color(0x6fa9d8) },
+      horizonColor: { value: new THREE.Color(0xf2e0b4) },
+      sunDir: { value: new THREE.Vector3(0, 1, 0) },
+      sunColor: { value: new THREE.Color(0xfff2d8) },
+      sunIntensity: { value: 1.4 },
+      nightFactor: { value: 0 },
+    };
+    const skyMat = new THREE.ShaderMaterial({
+      uniforms: this.skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: [
+        'varying vec3 vDir;',
+        'void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      ].join('\n'),
+      fragmentShader: [
+        'varying vec3 vDir;',
+        'uniform vec3 topColor;',
+        'uniform vec3 horizonColor;',
+        'uniform vec3 sunDir;',
+        'uniform vec3 sunColor;',
+        'uniform float sunIntensity;',
+        'uniform float nightFactor;',
+        'void main() {',
+        '  vec3 dir = normalize(vDir);',
+        '  float h = clamp(dir.y, 0.0, 1.0);',
+        '  vec3 col = mix(horizonColor, topColor, pow(h, 0.58));',
+        '  col = mix(col, vec3(0.02, 0.03, 0.07), nightFactor * 0.85);',
+        '  float sd = max(dot(dir, normalize(sunDir)), 0.0);',
+        '  float disc = pow(sd, 900.0);',
+        '  float halo = pow(sd, 10.0);',
+        '  col += sunColor * (disc * 3.2 * sunIntensity * (1.0 - nightFactor) + halo * 0.22 * sunIntensity * (1.0 - nightFactor));',
+        '  if (nightFactor > 0.4) {',
+        '    vec2 uv = dir.xz / max(dir.y, 0.12) * 24.0;',
+        '    float star = fract(sin(dot(floor(uv), vec2(12.9898, 78.233))) * 43758.5453);',
+        '    if (star > 0.985 && dir.y > 0.06) col += vec3(0.9, 0.92, 1.0) * nightFactor * 0.65;',
+        '  }',
+        '  gl_FragColor = vec4(col, 1.0);',
+        '}',
+      ].join('\n'),
+    });
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1400, 32, 16), skyMat);
+    this.sky.frustumCulled = false;
     scene.add(this.sky);
 
     this.fireLights = [];
@@ -122,8 +167,24 @@ export class Environment {
     if (this.weather === 'rain' || this.weather === 'storm') fogColor.lerp(new THREE.Color('#5a6a7a'), 0.6);
     this.scene.fog.color.copy(fogColor);
 
-    // sky dome color
-    this.sky.material.color.set('#0b1026').lerp(new THREE.Color('#87b5d6'), dl);
+    // sky dome: gradient + sun glow
+    this.sky.position.set(player.position.x, 0, player.position.z);
+    {
+      const u = this.sky.material.uniforms;
+      const top = new THREE.Color().copy(NIGHT_SKY_TOP).lerp(DAY_SKY_TOP, dl);
+      const horizon = new THREE.Color().copy(NIGHT_SKY_HORIZON).lerp(DAY_SKY_HORIZON, dl);
+      horizon.lerp(DUSK_COLOR, (1 - dl) * 0.55);
+      if (this.weather === 'rain' || this.weather === 'storm') {
+        top.lerp(new THREE.Color('#3a4654'), 0.72);
+        horizon.lerp(new THREE.Color('#4a5560'), 0.72);
+      }
+      u.topColor.value.copy(top);
+      u.horizonColor.value.copy(horizon);
+      u.nightFactor.value = night * 0.95;
+      u.sunColor.value.copy(new THREE.Color(0xffe8c0).lerp(DUSK_COLOR, (1 - dl) * 0.7));
+      u.sunDir.value.copy(new THREE.Vector3(this.sun.position.x - player.position.x, this.sun.position.y, this.sun.position.z - player.position.z).normalize());
+      u.sunIntensity.value = 0.25 + dl * 1.5 - night * 0.3;
+    }
 
     // lightning
     this.lightningFlash = Math.max(0, this.lightningFlash - dt * 4);

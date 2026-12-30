@@ -1,22 +1,34 @@
 // Landmark visual constructions. Each returns { group, interaction }.
 import * as THREE from 'three';
 import { mulberry32 } from '../core/RNG.js';
+import { sharedClone } from '../core/Textures.js';
 
 function stoneMesh(THREE, size, color = '#7a7568') {
-  const g = new THREE.DodecahedronGeometry(size, 0);
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
+  const g = new THREE.DodecahedronGeometry(size, 1);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.95, map: sharedClone(THREE, 'rock', 1.4) }));
+  if (m.material.map) { m.material.map.needsUpdate = true; m.material.map.repeat.set(1.4, 1.4); m.material.bumpMap = m.material.map; m.material.bumpScale = 0.06; }
   m.castShadow = true; m.receiveShadow = true;
   return m;
 }
-function box(THREE, w, h, d, color, x, y, z, ry = 0) {
+function box(THREE, w, h, d, color, x, y, z, ry = 0, texKind = 'wood') {
   const g = new THREE.BoxGeometry(w, h, d);
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
+  const map = texKind === 'stone' ? sharedClone(THREE, 'stone', 1.6) : sharedClone(THREE, 'wood', 1.6);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
+    color, roughness: 0.92, metalness: 0,
+    map, bumpMap: map, bumpScale: 0.05,
+  }));
+  if (m.material.map) { m.material.map.needsUpdate = true; m.material.map.repeat.set(1.6, 1.6); }
   m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true;
   return m;
 }
-function cyl(THREE, r1, r2, h, color, x, y, z, rx = 0, rz = 0) {
-  const g = new THREE.CylinderGeometry(r1, r2, h, 8);
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
+function cyl(THREE, r1, r2, h, color, x, y, z, rx = 0, rz = 0, texKind = 'wood') {
+  const g = new THREE.CylinderGeometry(r1, r2, h, 10);
+  const map = texKind === 'stone' ? sharedClone(THREE, 'stone', 1.6) : sharedClone(THREE, 'bark', 2.2);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
+    color, roughness: 0.95, metalness: 0,
+    map, bumpMap: map, bumpScale: 0.05,
+  }));
+  if (m.material.map) { m.material.map.needsUpdate = true; m.material.map.repeat.set(2.2, 1.4); }
   m.position.set(x, y, z); m.rotation.x = rx; m.rotation.z = rz; m.castShadow = true; m.receiveShadow = true;
   return m;
 }
@@ -59,7 +71,7 @@ export class Landmarks {
           g.add(stone);
         }
         // chest
-        const chest = box(THREE, 1.3, 1.0, 0.9, '#6b4a2e', 0, 0.9, 0);
+        const chest = box(THREE, 1.3, 1.0, 0.9, '#6b4a2e', 0, 0.9, 0); // (wood)
         chest.geometry = new THREE.BoxGeometry(1.3, 0.7, 0.9);
         const band = box(THREE, 1.34, 0.14, 0.92, '#c8a24a', 0, 0.28, 0);
         chest.add(band);
@@ -91,7 +103,7 @@ export class Landmarks {
           const a = rng() * Math.PI * 2, d = 1.5 + rng() * 6;
           const x = Math.cos(a) * d, z = Math.sin(a) * d;
           const trunk = cyl(THREE, 0.8, 1.0, 9 + rng() * 4, '#3d2a1c', x, 4.5, z);
-          const canopy = new THREE.Mesh(new THREE.IcosahedronGeometry(3.4 + rng() * 1.6, 1), new THREE.MeshStandardMaterial({ color: '#1f4d2a', roughness: 0.95, flatShading: true }));
+          const canopy = new THREE.Mesh(new THREE.IcosahedronGeometry(3.4 + rng() * 1.6, 1), new THREE.MeshStandardMaterial({ color: '#1f4d2a', roughness: 0.95 }));
           canopy.position.set(x, 8.5 + rng() * 2.5, z); canopy.castShadow = true;
           g.add(trunk, canopy);
         }
@@ -99,7 +111,8 @@ export class Landmarks {
       case 'burial_ground': {
         for (let i = 0; i < 8; i++) {
           const a = (i / 8) * Math.PI * 2, d = 4.5;
-          const stone = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.4 + rng() * 1.4, 0.8), new THREE.MeshStandardMaterial({ color: '#8a857a', roughness: 0.95 }));
+          const stone = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.4 + rng() * 1.4, 0.8), new THREE.MeshStandardMaterial({ color: '#8a857a', roughness: 0.95, map: sharedClone(THREE, 'stone', 1.2) }));
+        if (stone.material.map) { stone.material.map.needsUpdate = true; stone.material.map.repeat.set(1.2, 1.2); }
           stone.position.set(Math.cos(a) * d, 1.4, Math.sin(a) * d); stone.rotation.y = a + rng() * 0.3; stone.castShadow = true;
           g.add(stone);
         }
