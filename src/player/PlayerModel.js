@@ -1,7 +1,10 @@
-// 3D player model with visible armor & weapon.
+// 3D player model with visible armor & weapon — lofted, anatomically
+// plausible geometry (torso/pelvis/head from a pure-geometry builder,
+// limbs from tapered tubes), no external assets.
 import * as THREE from 'three';
 import { ITEMS } from '../inventory/Items.js';
-import { sharedClone } from '../core/Textures.js';
+import { sharedClone, sharedNormalClone } from '../core/Textures.js';
+import { Builder, v, TAU } from '../core/GeoBuilder.js';
 
 const SKIN_COLOR = 0x9a6a45;
 const SKIN_DARK = 0x7a4f30;
@@ -25,158 +28,225 @@ export function armorColorFor(item) {
   return LEATHER;
 }
 
+function loftMesh(THREE, profile, colour, opts = {}) {
+  const b = new Builder();
+  b.lathe(new THREE.Vector3(), profile, colour, { n: opts.n ?? 18, sx: opts.sx ?? 1, sy: opts.sy ?? 1 });
+  return b.mesh(THREE, opts);
+}
+
 export function buildPlayerModel(THREE) {
   const g = new THREE.Group();
   const model = {};
 
-  const skinTex = sharedClone(THREE, 'skin', 1.2);
+  const skinTex = sharedClone(THREE, 'skin', 1.6);
   const leatherTex = sharedClone(THREE, 'leather', 1.6);
   const furTex = sharedClone(THREE, 'fur', 1.2);
 
-  const mat = (color, rough = 0.75, map = null, metalness = 0) =>
-    new THREE.MeshStandardMaterial({ color, roughness: rough, metalness, map: map ?? null });
-  const skin = mat(SKIN_COLOR, 0.72, skinTex);
-  const skinDark = mat(SKIN_DARK, 0.72, skinTex);
-  const hair = mat(0x35231a, 0.85, null);
+  const skin = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.70, metalness: 0.02, map: skinTex, normalMap: sharedNormalClone(THREE, 'skin', 1.6, 1.4) });
+  const skinDark = new THREE.MeshStandardMaterial({ color: 0xcf9a70, roughness: 0.78, metalness: 0.02, map: skinTex, normalMap: sharedNormalClone(THREE, 'skin', 1.6, 1.4) });
+  const hair = new THREE.MeshStandardMaterial({ color: 0x35231a, roughness: 0.85 });
+  const leatherMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.02, map: leatherTex, normalMap: sharedNormalClone(THREE, 'leather', 1.6, 2.0) });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xc8a24a, roughness: 0.35, metalness: 0.6 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.25 });
 
-  // torso
+  const add = (m) => { m.castShadow = true; g.add(m); return m; };
+
+  // ── pelvis & waistband (group with chest so crouch moves them together) ──
   model.torso = new THREE.Group();
-  const torsoMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.40, 0.78, 12), skin);
-  torsoMesh.position.y = 1.42; torsoMesh.castShadow = true;
-  model.torso.add(torsoMesh);
-  g.add(model.torso);
-  model.torsoMesh = torsoMesh;
+  const waist = loftMesh(THREE, [
+    [0.235, 0.80], [0.252, 0.88], [0.258, 0.98], [0.252, 1.06], [0.262, 1.11],
+  ], 0xffffff, { n: 16, sx: 1, sy: 0.82 });
+  waist.material = skin; waist.position.y = 0;
+  model.torso.add(waist);
 
-  // belly wrap / waist-strap (leather)
-  const waistStrap = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.41, 0.43, 0.14, 12),
-    mat(LEATHER, 0.9, leatherTex)
-  );
-  waistStrap.position.y = 1.14; waistStrap.castShadow = true;
-  model.torso.add(waistStrap);
+  const waistband = loftMesh(THREE, [
+    [0.275, 1.00], [0.285, 1.06], [0.278, 1.12],
+  ], 0xffffff, { n: 16, sx: 1, sy: 0.82 });
+  waistband.material = leatherMat;
+  model.torso.add(waistband);
 
-  // chest strap
-  const chestStrap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.06), mat(0x5a3d22, 0.92, leatherTex));
-  chestStrap.position.set(0, 1.62, 0.33); chestStrap.rotation.x = -0.25; chestStrap.castShadow = true;
+  // ── torso (waist → shoulder) ──
+  const torso = loftMesh(THREE, [
+    [0.258, 1.06], [0.282, 1.16], [0.325, 1.28], [0.345, 1.38], [0.335, 1.46], [0.295, 1.54], [0.245, 1.62], [0.105, 1.69],
+  ], 0xffffff, { n: 20, sx: 1, sy: 0.78 });
+  torso.material = skin; torso.castShadow = true;
+  model.torso.add(torso);
+  model.torsoMesh = torso;
+
+  // pectoral/armcap hint
+  const pec = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 8), skin);
+  pec.position.set(0, 1.42, 0.24); pec.scale.set(1.6, 0.72, 0.55); pec.castShadow = true;
+  model.torso.add(pec);
+
+  // chest strap (leather cross-chest strap)
+  const chestStrap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.06), leatherMat);
+  chestStrap.position.set(0, 1.52, 0.30); chestStrap.rotation.x = -0.28; chestStrap.castShadow = true;
   model.torso.add(chestStrap);
 
-  // head + face
+  // neck
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.125, 0.20, 10), skin);
+  neck.position.set(0, 1.72, 0); neck.castShadow = true;
+  model.torso.add(neck);
+
+  g.add(model.torso);
+
+  // ── head ──
   model.head = new THREE.Group();
-  const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), skin);
-  headMesh.position.y = 1.92; headMesh.castShadow = true;
-  model.head.add(headMesh);
-  // hair cap
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.265, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), hair);
-  hairCap.position.y = 1.95; hairCap.rotation.x = -0.25;
+  model.head.position.set(0, 1.70, 0);
+
+  // skull (elongated) + jaw
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.235, 16, 12), skin);
+  skull.position.set(0, 0.13, 0); skull.scale.set(1.0, 1.16, 1.08); skull.castShadow = true;
+  model.head.add(skull);
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 9), skin);
+  jaw.position.set(0, -0.03, 0.055); jaw.scale.set(1.0, 0.62, 1.12); jaw.castShadow = true;
+  model.head.add(jaw);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.15, 8), skin);
+  nose.position.set(0, 0.06, 0.235); nose.rotation.x = Math.PI / 2; nose.castShadow = true;
+  model.head.add(nose);
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.035, 0.05), skinDark);
+  brow.position.set(0, 0.12, 0.205); brow.rotation.x = -0.10;
+  model.head.add(brow);
+  for (const sgn of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), skin);
+    ear.position.set(sgn * 0.235, 0.06, 0.0); ear.scale.set(0.7, 1.2, 0.55);
+    model.head.add(ear);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), eyeMat);
+    eye.position.set(sgn * 0.088, 0.06, 0.215);
+    model.head.add(eye);
+  }
+  // hair cap (scaled ball covering crown)
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.252, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hair);
+  hairCap.position.set(0, 0.155, -0.03); hairCap.rotation.x = -0.32; hairCap.castShadow = true;
   model.head.add(hairCap);
   // beard
-  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 10), hair);
-  beard.position.set(0, 1.74, 0.17); beard.rotation.x = 0.18;
+  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.125, 0.30, 10), hair);
+  beard.position.set(0, -0.12, 0.14); beard.rotation.x = 0.22; beard.castShadow = true;
   model.head.add(beard);
-  // eyes
-  const eyeMat = mat(0x141414, 0.3);
-  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), eyeMat);
-  eyeL.position.set(-0.085, 1.95, 0.225); model.head.add(eyeL);
-  const eyeR = eyeL.clone(); eyeR.position.x = 0.085; model.head.add(eyeR);
   // headband
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.035, 6, 18), mat(0x4a3a22, 0.85, leatherTex));
-  band.position.y = 1.99; band.rotation.x = Math.PI / 2;
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.032, 6, 20), leatherMat);
+  band.position.set(0, 0.185, -0.02); band.rotation.x = Math.PI / 2; band.castShadow = true;
   model.head.add(band);
-  model.headMesh = headMesh;
+  model.headMesh = skull;
   g.add(model.head);
 
-  // legs
-  model.legL = new THREE.Group(); model.legL.position.set(-0.19, 1.04, 0);
-  const legLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.095, 0.78, 10), skinDark);
-  legLMesh.position.y = -0.42; legLMesh.castShadow = true;
-  model.legL.add(legLMesh); g.add(model.legL);
-  model.legR = new THREE.Group(); model.legR.position.set(0.19, 1.04, 0);
-  const legRMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.095, 0.78, 10), skinDark);
-  legRMesh.position.y = -0.42; legRMesh.castShadow = true;
-  model.legR.add(legRMesh); g.add(model.legR);
+  // ── legs (hip pivot at y≈1.0) ──
+  model.legL = new THREE.Group(); model.legL.position.set(-0.20, 1.00, 0);
+  const legL = new Builder();
+  const thighL = [v(0, 0.02, 0), v(0, -0.24, 0.02), v(0, -0.46, 0.03)];
+  legL.tube(thighL, [0.175, 0.135, 0.105], 0xffffff, { n: 12, e: 2.2 });
+  const legLMesh = legL.mesh(THREE, { roughness: 0.78 });
+  legLMesh.material = skinDark; g && model.legL.add(legLMesh);
+  const kneeL = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 6), skinDark);
+  kneeL.position.set(0, -0.47, 0.03); kneeL.castShadow = true; model.legL.add(kneeL);
+  const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.062, 0.44, 9), skinDark);
+  shin.position.set(0, -0.70, -0.01); shin.castShadow = true; model.legL.add(shin);
+  const foot = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, map: leatherTex }));
+  foot.scale.set(1.0, 0.55, 1.9); foot.position.set(0, -0.965, 0.09); foot.castShadow = true;
+  model.legL.add(foot);
+  g.add(model.legL);
+  model.legR = new THREE.Group(); model.legR.position.set(0.20, 1.00, 0);
+  const legR = new Builder();
+  legR.tube([v(0, 0.02, 0), v(0, -0.24, 0.02), v(0, -0.46, 0.03)], [0.175, 0.135, 0.105], 0xffffff, { n: 12, e: 2.2 });
+  const legRMesh = legR.mesh(THREE, { roughness: 0.78 });
+  legRMesh.material = skinDark; model.legR.add(legRMesh);
+  const kneeR = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 6), skinDark);
+  kneeR.position.set(0, -0.47, 0.03); kneeR.castShadow = true; model.legR.add(kneeR);
+  const shinR = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.062, 0.44, 9), skinDark);
+  shinR.position.set(0, -0.70, -0.01); shinR.castShadow = true; model.legR.add(shinR);
+  const footR = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, map: leatherTex }));
+  footR.scale.set(1.0, 0.55, 1.9); footR.position.set(0, -0.965, 0.09); footR.castShadow = true;
+  model.legR.add(footR);
+  g.add(model.legR);
   model.legLMesh = legLMesh; model.legRMesh = legRMesh;
 
-  // feet (simple hide sandals)
-  const footL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.3), mat(0x5a3d22, 0.92, leatherTex));
-  footL.position.set(0, -0.78, 0.06); footL.castShadow = true;
-  model.legL.add(footL);
-  const footR = footL.clone();
-  model.legR.add(footR);
-
-  // arms (pivot at shoulder)
-  model.armL = new THREE.Group(); model.armL.position.set(-0.42, 1.72, 0);
-  const armLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.082, 0.62, 10), skin);
-  armLMesh.position.y = -0.34; armLMesh.castShadow = true;
-  model.armL.add(armLMesh); g.add(model.armL);
-  model.armR = new THREE.Group(); model.armR.position.set(0.42, 1.72, 0);
-  const armRMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.082, 0.62, 10), skin);
-  armRMesh.position.y = -0.34; armRMesh.castShadow = true;
-  model.armR.add(armRMesh); g.add(model.armR);
+  // ── arms (shoulder pivot at ±0.40, 1.56) ──
+  model.armL = new THREE.Group(); model.armL.position.set(-0.405, 1.56, 0);
+  const armL = new Builder();
+  armL.tube([v(0, 0, 0), v(0, -0.22, 0.02), v(0, -0.42, 0.04)], [0.150, 0.118, 0.098], 0xffffff, { n: 12, e: 2.2 });
+  const armLMesh = armL.mesh(THREE, { roughness: 0.72 });
+  armLMesh.material = skin; model.armL.add(armLMesh);
+  const elbowL = new THREE.Mesh(new THREE.SphereGeometry(0.088, 8, 6), skin);
+  elbowL.position.set(0, -0.43, 0.04); elbowL.castShadow = true; model.armL.add(elbowL);
+  const forearmL = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, 0.44, 9), skin);
+  forearmL.position.set(0, -0.66, 0.05); forearmL.castShadow = true; model.armL.add(forearmL);
+  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.082, 9, 7), skin);
+  handL.scale.set(0.8, 1.25, 1.35); handL.position.set(0, -0.93, 0.08); handL.castShadow = true;
+  model.armL.add(handL);
+  g.add(model.armL);
+  model.armR = new THREE.Group(); model.armR.position.set(0.405, 1.56, 0);
+  const armR = new Builder();
+  armR.tube([v(0, 0, 0), v(0, -0.22, 0.02), v(0, -0.42, 0.04)], [0.150, 0.118, 0.098], 0xffffff, { n: 12, e: 2.2 });
+  const armRMesh = armR.mesh(THREE, { roughness: 0.72 });
+  armRMesh.material = skin; model.armR.add(armRMesh);
+  const elbowR = new THREE.Mesh(new THREE.SphereGeometry(0.088, 8, 6), skin);
+  elbowR.position.set(0, -0.43, 0.04); elbowR.castShadow = true; model.armR.add(elbowR);
+  const forearmR = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, 0.44, 9), skin);
+  forearmR.position.set(0, -0.66, 0.05); forearmR.castShadow = true; model.armR.add(forearmR);
+  const handR = new THREE.Mesh(new THREE.SphereGeometry(0.082, 9, 7), skin);
+  handR.scale.set(0.8, 1.25, 1.35); handR.position.set(0, -0.93, 0.08); handR.castShadow = true;
+  model.armR.add(handR);
+  g.add(model.armR);
   model.armLMesh = armLMesh; model.armRMesh = armRMesh;
-
-  // hands
-  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), skin);
-  handL.position.set(0, -0.72, 0); model.armL.add(handL);
-  const handR = handL.clone(); model.armR.add(handR);
 
   // weapon holder (right hand)
   model.weaponHolder = new THREE.Group();
-  model.weaponHolder.position.set(0, -0.82, 0);
+  model.weaponHolder.position.set(0, -0.94, 0.10);
   model.armR.add(model.weaponHolder);
 
-  // armor overlays (created visible=false; toggled by setArmor)
+  // armor overlays (visible=false; toggled by setArmorOverlays)
   model.overlay = {};
   const overlayDefs = {
     head: () => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(BONE, 0.85, leatherTex));
-      m.position.y = 1.95; m.castShadow = true;
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0.1, map: leatherTex }));
+      m.position.y = 1.78; m.castShadow = true;
       return m;
     },
     chest: () => {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.48, 0.62, 12), mat(BONE, 0.85, leatherTex));
-      m.position.y = 1.45; m.castShadow = true;
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.42, 0.60, 14), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, map: leatherTex }));
+      m.position.y = 1.34; m.castShadow = true;
       return m;
     },
     shoulders: () => {
       const grp = new THREE.Group();
-      const l = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mat(BONE, 0.85, leatherTex));
-      l.position.set(-0.44, 1.78, 0);
-      const r = l.clone(); r.position.set(0.44, 1.78, 0);
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.155, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, map: leatherTex }));
+      l.position.set(-0.42, 1.56, 0); l.castShadow = true;
+      const r = l.clone(); r.position.set(0.42, 1.56, 0);
       grp.add(l, r);
       return grp;
     },
     legs: () => {
       const grp = new THREE.Group();
-      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.68, 10), mat(BONE, 0.85, leatherTex));
-      l.position.set(-0.19, 0.68, 0); l.castShadow = true;
-      const r = l.clone(); r.position.x = 0.19;
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.92, 9), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, map: leatherTex }));
+      l.position.set(-0.20, 0.58, 0); l.castShadow = true;
+      const r = l.clone(); r.position.x = 0.20;
       grp.add(l, r);
       return grp;
     },
     feet: () => {
       const grp = new THREE.Group();
-      const l = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.34), mat(BONE, 0.85, leatherTex));
-      l.position.set(-0.19, 0.1, 0.05); l.castShadow = true;
-      const r = l.clone(); r.position.x = 0.19;
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.13, 0.34), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, map: leatherTex }));
+      l.position.set(-0.20, 0.07, 0.06); l.castShadow = true;
+      const r = l.clone(); r.position.x = 0.20;
       grp.add(l, r);
       return grp;
     },
     hands: () => {
       const grp = new THREE.Group();
-      const l = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), mat(BONE, 0.85, leatherTex));
-      l.position.set(-0.42, 1.3, 0);
-      const r = l.clone(); r.position.set(0.42, 1.3, 0);
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, map: leatherTex }));
+      l.position.set(-0.405, 0.86, 0.07); l.castShadow = true;
+      const r = l.clone(); r.position.x = 0.405;
       grp.add(l, r);
       return grp;
     },
     back: () => {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.46, 0.86, 10, 1, true, Math.PI * 0.96, Math.PI * 1.08), mat(0x6e5238, 0.95, furTex));
-      m.position.y = 1.5; m.rotation.y = Math.PI;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.66, 0.08), new THREE.MeshStandardMaterial({ color: 0x6e5238, roughness: 0.95, map: furTex }));
+      m.position.set(0, 1.35, -0.33); m.rotation.x = 0.06; m.castShadow = true;
       return m;
     },
     accessory: () => {
-      const m = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.05, 8, 14), mat(0xc8a24a, 0.35, null, 0.6));
-      m.position.y = 1.76; m.rotation.x = Math.PI / 2;
+      const m = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.045, 8, 16), goldMat);
+      m.position.y = 1.60; m.rotation.x = Math.PI / 2; m.castShadow = true;
       return m;
     },
   };
@@ -198,7 +268,6 @@ export function setArmorOverlays(model, armorBySlot) {
       const def = ITEMS[item.id];
       mesh.visible = true;
       const col = armorColorFor(def);
-      // Tint the overlay with the armor color, keeping its leather/fur map.
       mesh.traverse(o => {
         if (o.isMesh) {
           const map = o.material?.map ?? null;
@@ -258,36 +327,12 @@ export function buildWeaponMesh(THREE, item) {
     blade.position.set(0, 0.15, 1.05);
     blade.rotation.y = 0.2; blade.castShadow = true;
     g.add(haft, blade);
-  } else if (id.includes('sword') || id.includes('dagger')) {
-    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.42, 8), woodMat);
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.06), headMat);
-    guard.position.y = 0.24;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.035), headMat);
-    blade.position.y = 0.78; blade.castShadow = true;
-    g.add(hilt, guard, blade);
-  } else if (id.includes('club') || id.includes('hammer')) {
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.85, 8), woodMat);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 9, 7), headMat);
-    head.scale.set(1.1, 1.5, 1.1);
-    head.position.y = 0.75; head.castShadow = true;
-    g.add(handle, head);
-  } else if (id.includes('knife')) {
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.32, 6), woodMat);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.03), headMat);
-    blade.position.y = 0.4; blade.castShadow = true;
-    g.add(handle, blade);
-  } else if (id.includes('hammer') || id.includes('pickaxe') || id.includes('axe') && id.includes('hammer')) {
-    // handled by axe branch
-  } else if (id.includes('pickaxe')) {
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.0, 7), woodMat);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), headMat);
-    head.scale.set(2.2, 1, 1); head.position.y = 0.58;
-    g.add(handle, head);
-  } else {
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.8, 7), woodMat);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.12), headMat);
-    head.position.y = 0.6; head.castShadow = true;
-    g.add(handle, head);
+  } else if (id.includes('club')) {
+    const haft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.8, 7), woodMat);
+    haft.rotation.x = Math.PI / 2;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 9, 7), woodMat);
+    head.scale.set(1, 1, 1.5); head.position.set(0, 0, 0.95); head.castShadow = true;
+    g.add(haft, head);
   }
   return g;
 }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { BUILDING_BY_ID } from '../crafting/Recipes.js';
 import { ITEMS } from '../inventory/Items.js';
-import { sharedClone } from '../core/Textures.js';
+import { sharedClone, sharedNormalClone } from '../core/Textures.js';
 
 export const GRID = 2; // meters per cell
 export const TILTED_ROT = 0; // pieces rotate 0/90/180/270
@@ -47,7 +47,8 @@ export class BuildingManager {
     const map = WOOD_IDS.has(id) ? sharedClone(THREE, 'wood', 1.7) : (STONE_IDS.has(id) ? sharedClone(THREE, 'stone', 1.7) : null);
     const mat = new THREE.MeshStandardMaterial({
       color: def.color ?? '#8a867c', roughness: 0.92, metalness: 0,
-      map, bumpMap: map, bumpScale: 0.05,
+      map, normalMap: sharedNormalClone(THREE, WOOD_IDS.has(id) ? 'wood' : 'stone', 1.7),
+      normalScale: new THREE.Vector2(0.8, 0.8),
     });
     if (mat.map) { mat.map.needsUpdate = true; mat.map.repeat.set(1.7, 1.7); }
     const mesh = new THREE.Mesh(geo, mat);
@@ -65,7 +66,7 @@ export class BuildingManager {
       // stone ring visual
       const stoneTex = sharedClone(THREE, 'stone', 1.2);
       const ring = new THREE.Group();
-      const ringMat = new THREE.MeshStandardMaterial({ color: '#55504a', roughness: 0.95, map: stoneTex, bumpMap: stoneTex, bumpScale: 0.05 });
+      const ringMat = new THREE.MeshStandardMaterial({ color: '#55504a', roughness: 0.95, map: stoneTex, normalMap: sharedNormalClone(THREE, 'stone', 1.2) });
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
         const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.23, 1), ringMat);

@@ -1,12 +1,14 @@
 // Landmark visual constructions. Each returns { group, interaction }.
 import * as THREE from 'three';
 import { mulberry32 } from '../core/RNG.js';
-import { sharedClone } from '../core/Textures.js';
+import { sharedClone, sharedNormalClone } from '../core/Textures.js';
 
 function stoneMesh(THREE, size, color = '#7a7568') {
   const g = new THREE.DodecahedronGeometry(size, 1);
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.95, map: sharedClone(THREE, 'rock', 1.4) }));
-  if (m.material.map) { m.material.map.needsUpdate = true; m.material.map.repeat.set(1.4, 1.4); m.material.bumpMap = m.material.map; m.material.bumpScale = 0.06; }
+  if (m.material.map) { m.material.map.needsUpdate = true; m.material.map.repeat.set(1.4, 1.4); }
+  m.material.normalMap = m.material.normalMap ?? sharedNormalClone(THREE, 'rock', 1.4);
+  m.material.normalScale = new THREE.Vector2(0.9, 0.9);
   m.castShadow = true; m.receiveShadow = true;
   return m;
 }
@@ -15,7 +17,8 @@ function box(THREE, w, h, d, color, x, y, z, ry = 0, texKind = 'wood') {
   const map = texKind === 'stone' ? sharedClone(THREE, 'stone', 1.6) : sharedClone(THREE, 'wood', 1.6);
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
     color, roughness: 0.92, metalness: 0,
-    map, bumpMap: map, bumpScale: 0.05,
+    map, normalMap: sharedNormalClone(THREE, texKind === 'stone' ? 'stone' : 'wood', 1.6),
+    normalScale: new THREE.Vector2(0.85, 0.85),
   }));
   if (m.material.map) { m.material.map.needsUpdate = true; m.material.map.repeat.set(1.6, 1.6); }
   m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true;
@@ -26,7 +29,8 @@ function cyl(THREE, r1, r2, h, color, x, y, z, rx = 0, rz = 0, texKind = 'wood')
   const map = texKind === 'stone' ? sharedClone(THREE, 'stone', 1.6) : sharedClone(THREE, 'bark', 2.2);
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
     color, roughness: 0.95, metalness: 0,
-    map, bumpMap: map, bumpScale: 0.05,
+    map, normalMap: sharedNormalClone(THREE, texKind === 'stone' ? 'stone' : 'bark', 1.8),
+    normalScale: new THREE.Vector2(0.9, 0.9),
   }));
   if (m.material.map) { m.material.map.needsUpdate = true; m.material.map.repeat.set(2.2, 1.4); }
   m.position.set(x, y, z); m.rotation.x = rx; m.rotation.z = rz; m.castShadow = true; m.receiveShadow = true;

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../core/RNG.js';
 import { clamp, lerp } from '../core/Util.js';
+import { sharedClone } from '../core/Textures.js';
 
 const SUN_COLOR = new THREE.Color(0xfff2d8);
 const DUSK_COLOR = new THREE.Color(0xff9a5c);
@@ -111,6 +112,94 @@ export class Environment {
 
     this.fireLights = [];
     this.maxFireLights = 6;
+
+    // Image-based lighting: PMREM of the sky dome, once, so metals/wet
+    // surfaces and leather reflect an actual environment instead of
+    // sun-only flat lighting.
+    try {
+      if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+        const pmrem = new THREE.PMREMGenerator(this.renderer);
+        pmrem.compileEquirectangularShader();
+        const env = new THREE.Scene();
+        const envSky = new THREE.Mesh(
+          new THREE.SphereGeometry(100, 24, 16),
+          new THREE.MeshBasicMaterial({ color: 0xbcd4ea, side: THREE.BackSide })
+        );
+        env.add(envSky);
+        const sunBall = new THREE.Mesh(
+          new THREE.SphereGeometry(8, 12, 8),
+          new THREE.MeshBasicMaterial({ color: 0xfff2d8 })
+        );
+        sunBall.position.set(40, 60, 20);
+        env.add(sunBall);
+        const groundPlane = new THREE.Mesh(
+          new THREE.CircleGeometry(80, 16),
+          new THREE.MeshBasicMaterial({ color: 0x4a6a3a })
+        );
+        groundPlane.rotation.x = -Math.PI / 2;
+        groundPlane.position.y = -6;
+        env.add(groundPlane);
+        const pmremTarget = pmrem.fromScene(env, 0.04);
+        this.scene.environment = pmremTarget.texture;
+        pmrem.dispose();
+      }
+    } catch (err) { /* IBL is a bonus — fall back to sun+hemisphere */ }
+
+    // ── Cloud layer: soft billboard cards drifting with the wind ──
+    const cloudTex = this._makeCloudTexture();
+    if (!cloudTex) {
+      this.clouds = [];
+      this.cloudMat = null;
+      return;
+    }
+    this.cloudMat = new THREE.MeshBasicMaterial({
+      map: cloudTex, transparent: true, opacity: 0.72, depthWrite: false,
+      fog: false, side: THREE.DoubleSide,
+    });
+    this.clouds = [];
+    const rng = mulberry32(777);
+    for (let i = 0; i < 9; i++) {
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.cloudMat);
+      const s = 90 + rng() * 160;
+      plane.scale.set(s, s * 0.55, 1);
+      plane.position.set((rng() - 0.5) * 700, 130 + rng() * 110, (rng() - 0.5) * 700);
+      plane.rotation.x = -Math.PI / 2;
+      plane.rotation.z = rng() * Math.PI * 2;
+      this.scene.add(plane);
+      this.clouds.push({ plane, speed: 2.5 + rng() * 3.5, phase: rng() * Math.PI * 2 });
+    }
+  }
+
+  _makeCloudTexture() {
+    try {
+      if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const ctx = c.getContext('2d');
+      if (!ctx) return null;
+      return this._paintCloud(ctx);
+    } catch (err) { return null; }
+  }
+
+  _paintCloud(ctx) {
+    // puff: several overlapping radial gradients
+    for (let i = 0; i < 22; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 30 + Math.random() * 90;
+      const x = 128 + Math.cos(a) * (38 + Math.random() * 55);
+      const y = 128 + Math.sin(a) * (28 + Math.random() * 38);
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+      grad.addColorStop(0.55, 'rgba(255, 255, 255, 0.42)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(ctx.canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
   }
 
   get isDay() { return this.hour > 5 && this.hour < 19.5; }
@@ -225,6 +314,25 @@ export class Environment {
       this.rain.position.set(px, 0, pz);
     }
 
+    // clouds drift & respawn around the player
+    if (this.clouds && this.cloudMat) {
+      const wind = (this.weather === 'wind' || this.weather === 'storm') ? 26 : 7;
+      const px = player.position.x, pz = player.position.z;
+      for (const c of this.clouds) {
+        c.plane.position.x += wind * dt;
+        c.plane.position.z += Math.sin(this.time * 0.12 + c.phase) * dt * 1.2;
+        // keep clouds distributed around the player
+        if (c.plane.position.x - px > 420) c.plane.position.x -= 840;
+        if (c.plane.position.x - px < -420) c.plane.position.x += 840;
+        if (c.plane.position.z - pz > 420) c.plane.position.z -= 840;
+        if (c.plane.position.z - pz < -420) c.plane.position.z += 840;
+        c.plane.rotation.y += dt * 0.02;
+      }
+      const night = 1 - dl;
+      this.cloudMat.opacity = 0.72 * dl + 0.08;
+      this.cloudMat.color.set('#ffffff').lerp(new THREE.Color('#2a3244'), night * 0.85);
+    }
+
     // fire lights
     for (let i = 0; i < this.fireLights.length; i++) {
       const fl = this.fireLights[i];
@@ -267,5 +375,10 @@ export class Environment {
     this.sky.material.dispose();
     for (const fl of this.fireLights) this.scene.remove(fl.light);
     this.fireLights = [];
+    if (this.clouds) {
+      for (const c of this.clouds) { this.scene.remove(c.plane); c.plane.geometry.dispose(); }
+      this.clouds = [];
+    }
+    if (this.cloudMat) { this.cloudMat.map?.dispose(); this.cloudMat.dispose(); }
   }
 }
