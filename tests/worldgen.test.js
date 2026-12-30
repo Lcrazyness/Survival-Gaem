@@ -67,3 +67,25 @@ describe('WorldGen', () => {
     expect(['grassland','riverbank','birch','forest','beach']).toContain(b);
   });
 });
+
+describe('WorldGen async build', () => {
+  it('buildAsync produces the identical world to the sync constructor', async () => {
+    const sync = new WorldGen('parity-seed');
+    const lazy = new WorldGen('parity-seed', { lazy: true });
+    await lazy.buildAsync(() => {});
+    expect(lazy.heights).toEqual(sync.heights);
+    expect([...lazy.biomes]).toEqual([...sync.biomes]);
+    expect(lazy.spawn).toEqual(sync.spawn);
+    expect(lazy.riverPath).toEqual(sync.riverPath);
+    expect(lazy.landmarks.map(l => l.id).sort()).toEqual(sync.landmarks.map(l => l.id).sort());
+  });
+
+  it('buildAsync reports progress and does not freeze', async () => {
+    const wg = new WorldGen('progress-seed', { lazy: true });
+    const events = [];
+    await wg.buildAsync(p => events.push(p));
+    expect(events.length).toBeGreaterThan(0);
+    expect(events[events.length - 1]).toBe(1);
+    expect(wg.spawn).not.toBeNull();
+  });
+});

@@ -22,6 +22,9 @@ export class Terrain {
       vertexColors: true, roughness: 1, metalness: 0, flatShading: false,
     });
     this.material.shadowSide = THREE.FrontSide;
+    // How many new chunks we build per frame. Spreading the initial chunk
+    // build across frames keeps the first paint fast and responsive.
+    this.maxChunksPerFrame = 4;
   }
 
   _chunkKey(cx, cy) { return cx + ',' + cy; }
@@ -119,22 +122,32 @@ export class Terrain {
     const pcx = Math.floor(playerX / (world.cellSize * cs));
     const pcy = Math.floor(playerZ / (world.cellSize * cs));
 
-    const wanted = new Set();
+    // Build the wanted set, nearest chunks first, so the visible ground
+    // appears before distant ones.
+    const wanted = [];
     for (let dz = -renderRadius; dz <= renderRadius; dz++) {
       for (let dx = -renderRadius; dx <= renderRadius; dx++) {
         const cx = pcx + dx, cy = pcy + dz;
         if (cx < 0 || cy < 0 || cx >= this.chunkCols || cy >= this.chunkRows) continue;
-        wanted.add(this._chunkKey(cx, cy));
+        wanted.push({ cx, cy, d: dx * dx + dz * dz });
       }
     }
-    // unload
-    for (const [key, entry] of this.chunks) {
-      if (!wanted.has(key)) this.removeChunk(entry.cx, entry.cy);
+    wanted.sort((a, b) => a.d - b.d);
+    const wantedKeys = new Set(wanted.map(({ cx, cy }) => this._chunkKey(cx, cy)));
+
+    // unload chunks that left range
+    for (const [key, entry] of [...this.chunks.entries()]) {
+      if (!wantedKeys.has(key)) this.removeChunk(entry.cx, entry.cy);
     }
-    // load
-    for (const key of wanted) {
-      const [cx, cy] = key.split(',').map(Number);
-      if (!this.chunks.has(key)) this.buildChunk(cx, cy);
+    // build wanted chunks, nearest first, within the per-frame budget.
+    // Chunks past the budget are left to this same call on the next frame.
+    let budget = this.maxChunksPerFrame;
+    for (const { cx, cy } of wanted) {
+      if (budget <= 0) break;
+      const key = this._chunkKey(cx, cy);
+      if (this.chunks.has(key)) continue;
+      this.buildChunk(cx, cy);
+      budget--;
     }
   }
 

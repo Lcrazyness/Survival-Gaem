@@ -147,8 +147,11 @@ export class VegetationSystem {
     this.world = world;
     this.THREE = THREE_NS;
     this.THREE_N = THREE_NS;
-    this.chunks = new Map();  // key -> { treeMeshes, nodeMeshes, nodes }
+    this.chunks = new Map();  // key -> { nodes, rendered, dirty, cx, cy }
     this.THREE_NS = THREE_NS;
+    // How many new chunk renders we do per frame. Spreading the initial
+    // render across frames keeps the first paint fast and responsive.
+    this.maxChunksPerFrame = 2;
   }
 
   _key(cx, cy) { return cx + ',' + cy; }
@@ -228,31 +231,38 @@ export class VegetationSystem {
     const cs = this.world.cellSize, step = CONFIG.world.chunkSize;
     const pcx = Math.floor(playerX / (cs * step));
     const pcy = Math.floor(playerZ / (cs * step));
-    const want = new Set();
+    const wanted = [];
     for (let dz = -renderRadius; dz <= renderRadius; dz++) {
       for (let dx = -renderRadius; dx <= renderRadius; dx++) {
         const cx = pcx + dx, cy = pcy + dz;
         if (cx < 0 || cy < 0 || cx >= Math.ceil(this.world.cells / step) || cy >= Math.ceil(this.world.cells / step)) continue;
-        want.add(this._key(cx, cy));
+        wanted.push({ cx, cy, d: dx * dx + dz * dz });
       }
     }
+    wanted.sort((a, b) => a.d - b.d);
+    const wantSet = new Set(wanted.map(({ cx, cy }) => this._key(cx, cy)));
+
     // unload chunks far away
     for (const [key, c] of [...this.chunks.entries()]) {
-      if (!want.has(key) && c.rendered) this._unloadChunk(c);
+      if (!wantSet.has(key) && c.rendered) this._unloadChunk(c);
     }
-    // load in range
-    for (const key of want) {
-      const [cx, cy] = key.split(',').map(Number);
+
+    // render nearest chunks first, within the per-frame budget.
+    // Chunks past the budget are left for the next frame.
+    let budget = this.maxChunksPerFrame;
+    for (const { cx, cy } of wanted) {
+      const key = this._key(cx, cy);
       const c = this._chunkNodes(cx, cy);
       // revive nodes whose respawn time passed
       for (const n of c.nodes) {
         if (!n.alive && n.respawnAt > 0 && gameTime >= n.respawnAt) { n.alive = true; n.respawnAt = 0; c.dirty = true; }
       }
-      // only re-render chunks that changed (or were never rendered)
-      if (!c.rendered || c.dirty) {
-        this._renderChunk(cx, cy, c);
-        c.dirty = false;
-      }
+      const isNew = !c.rendered;
+      if (!isNew && !c.dirty) continue;                    // up-to-date, nothing to do
+      if (isNew && budget <= 0) continue;                  // defer new chunks past the budget
+      this._renderChunk(cx, cy, c);
+      c.dirty = false;
+      if (isNew) budget--;
     }
   }
 
