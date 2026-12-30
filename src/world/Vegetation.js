@@ -175,7 +175,7 @@ export class VegetationSystem {
           });
         }
       }
-      this.chunks.set(key, { nodes, rendered: null, cx, cy });
+      this.chunks.set(key, { nodes, rendered: null, dirty: true, cx, cy });
     }
     return this.chunks.get(key);
   }
@@ -213,22 +213,15 @@ export class VegetationSystem {
   killNode(node, respawnSeconds, gameTime) {
     node.alive = false;
     node.respawnAt = gameTime + respawnSeconds;
-    this._refresh(node);
-  }
-
-  _refresh(node) {
-    // find owning chunk and re-render it
+    // mark the owning chunk dirty so it is re-rendered on the next update
     const cs = this.world.cellSize, step = CONFIG.world.chunkSize;
     const cx = Math.floor(node.x / (cs * step)), cy = Math.floor(node.z / (cs * step));
-    const key = this._key(cx, cy);
-    const c = this.chunks.get(key);
-    if (c && c.rendered) this._renderChunk(cx, cy, c);
+    const c = this.chunks.get(this._key(cx, cy));
+    if (c) c.dirty = true;
   }
 
   refreshAll() {
-    for (const [, c] of this.chunks) {
-      if (c.nodes) this._renderChunk(c.cx, c.cy, c);
-    }
+    for (const [, c] of this.chunks) if (c.nodes) c.dirty = true;
   }
 
   update(playerX, playerZ, renderRadius, gameTime) {
@@ -249,12 +242,17 @@ export class VegetationSystem {
     }
     // load in range
     for (const key of want) {
-      const c = this._chunkNodes(...key.split(',').map(Number));
+      const [cx, cy] = key.split(',').map(Number);
+      const c = this._chunkNodes(cx, cy);
       // revive nodes whose respawn time passed
       for (const n of c.nodes) {
-        if (!n.alive && n.respawnAt > 0 && gameTime >= n.respawnAt) { n.alive = true; n.respawnAt = 0; }
+        if (!n.alive && n.respawnAt > 0 && gameTime >= n.respawnAt) { n.alive = true; n.respawnAt = 0; c.dirty = true; }
       }
-      this._renderChunk(c.cx, c.cy, c);
+      // only re-render chunks that changed (or were never rendered)
+      if (!c.rendered || c.dirty) {
+        this._renderChunk(cx, cy, c);
+        c.dirty = false;
+      }
     }
   }
 
