@@ -29,13 +29,13 @@ import { mulberry32 } from './RNG.js';
 const SIM_DT = 1 / 60;
 
 export class Game {
-  constructor() {
+  constructor({ showMenu = true } = {}) {
     this._initRenderer();
     this.saveManager = new SaveManager();
     this.settings = this._loadSettings();
     this.ui = new UI(this);
     this.ui.isTouch = ('ontouchstart' in window) && window.matchMedia('(max-width: 900px)').matches;
-    this.ui.showMainMenu();
+    if (showMenu) this.ui.showMainMenu();
 
     // audio
     this.audio = new AudioManager();
