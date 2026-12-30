@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const MODELS_DIR = join(import.meta.dirname ?? '.', '..', 'src', 'assets', 'models');
+const MODELS_DIR = join(import.meta.dirname ?? '.', '..', 'public', 'models');
 const EXPECTED = ['hunter.glb', 'npc.glb', 'npc_hostile.glb', 'mammoth.glb', 'deer.glb', 'wolf.glb'];
 
 function loadGlb(path) {

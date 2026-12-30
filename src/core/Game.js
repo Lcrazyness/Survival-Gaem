@@ -14,6 +14,7 @@ import { resolveBindings, actionForCode, keyLabel, BINDING_MAP } from './Binding
 import { buildWeaponMesh, setArmorOverlays, armorColorFor } from '../player/PlayerModel.js';
 import { Combat } from '../combat/Combat.js';
 import { AnimalManager } from '../animals/AnimalManager.js';
+import { preloadGlbAssets } from './GlbLoader.js';
 import { TribeManager } from '../tribes/TribeManager.js';
 import { BuildingManager } from '../buildings/BuildingManager.js';
 import { Inventory, HOTBAR_SLOTS } from '../inventory/Inventory.js';
@@ -288,6 +289,8 @@ export class Game {
       this.inventory.addItem('fiber', 2);
 
       // spawn NPCs & animals
+      // Warm the GLB cache so first swaps resolve instantly.
+      preloadGlbAssets().catch(() => {});
       this.tribes.spawn(this.world.spawn.x, this.world.spawn.y);
       this.animals.spawnAround(this.player.position, 45, 14);
       this.animals.onBite = (animal) => {

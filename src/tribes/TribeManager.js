@@ -1,6 +1,7 @@
 // Tribe population management — spawn, wander, talk, trade, join, reputation.
 import * as THREE from 'three';
 import { TRIBES, makeNpcModel } from './Tribes.js';
+import { loadNpcGlb } from '../core/GlbLoader.js';
 import { clamp, lerp } from '../core/Util.js';
 
 export class TribeManager {
@@ -59,13 +60,37 @@ export class TribeManager {
   _placeNpc(n, x, z) {
     const ground = this.world.getHeight(x, z);
     const tribe = this.tribes[n.tribeId];
-    const model = makeNpcModel(this.THREE, tribe.color, tribe.faction === 'hostile');
+    const hostile = tribe.faction === 'hostile';
+    const model = makeNpcModel(this.THREE, tribe.color, hostile);
     model.position.set(x, ground, z);
     this.scene.add(model);
     n.position = new THREE.Vector3(x, ground, z);
     n.model = model;
     n.rotAngle = Math.atan2(this.peacefulBase.x - x, this.peacefulBase.z - z);
     n.model.rotation.y = n.rotAngle;
+    // Swap in the pure-geometry GLB the moment it's ready.
+    if (!n._glbSwapStarted) {
+      n._glbSwapStarted = true;
+      loadNpcGlb(hostile).then((root) => {
+        if (!root || n.dead) return;
+        this._swapWithGlb(n, root);
+      }).catch(() => {});
+    }
+  }
+
+  // Replace a live NPC's procedural model with its GLB, preserving
+  // position/rotation/scale (the update loop re-copies position every
+  // frame from the npc record anyway).
+  _swapWithGlb(n, root) {
+    const old = n.model;
+    const pos = old ? old.position.clone() : new this.THREE.Vector3(0, 0, 0);
+    const rotY = old ? old.rotation.y : 0;
+    root.position.copy(pos);
+    root.rotation.y = rotY;
+    root.scale.copy(old ? old.scale : new this.THREE.Vector3(1, 1, 1));
+    if (old) this.scene.remove(old);
+    n.model = root;
+    this.scene.add(root);
   }
 
   nearest(x, z, radius = 6, faction = null) {

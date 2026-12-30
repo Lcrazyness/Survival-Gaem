@@ -16,7 +16,7 @@ from npc import build_npc
 from deer import build_deer
 from wolf import build_wolf
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', '..', 'src', 'assets', 'models')
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', '..', 'public', 'models')
 
 
 def build_all(out_dir=OUT):

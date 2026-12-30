@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { ANIMAL_DEFS, BIOME_WILDLIFE } from './Animals.js';
 import { buildAnimalModel } from './AnimalModel.js';
+import { loadAnimalGlb } from '../core/GlbLoader.js';
 import { mulberry32, hashSeed, weightedPick } from '../core/RNG.js';
 import { clamp, lerp } from '../core/Util.js';
 
@@ -73,7 +74,33 @@ export class AnimalManager {
       warned: false,
     };
     this.animals.push(a);
+    // Swap in the pure-geometry GLB the moment it's ready — the
+    // procedural model is the instant fallback (loaded from
+    // public/models via GlbLoader).
+    if (!a._glbSwapStarted) {
+      a._glbSwapStarted = true;
+      const type = a.type;
+      loadAnimalGlb(type).then((root) => {
+        if (!root || a.dead || !this.animals.includes(a)) return;
+        this._swapWithGlb(a, root);
+      }).catch(() => {});
+    }
     return a;
+  }
+
+  // Replace a live animal's procedural model with its GLB, preserving
+  // position/rotation so the swap is seamless (the update loop re-copies
+  // position every frame from the animal record anyway).
+  _swapWithGlb(a, root) {
+    const old = a.model;
+    const pos = old ? old.position.clone() : new this.THREE.Vector3(0, 0, 0);
+    const rotY = old ? old.rotation.y : 0;
+    root.position.copy(pos);
+    root.rotation.y = rotY;
+    root.scale.copy(old ? old.scale : new this.THREE.Vector3(1, 1, 1));
+    if (old) this.scene.remove(old);
+    a.model = root;
+    this.scene.add(root);
   }
 
   findNear(x, z, radius, typeFilter = null) {
