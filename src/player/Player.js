@@ -140,10 +140,12 @@ export class Player {
     m.armL.rotation.x = moving ? -Math.sin(phase) * 0.55 : 0;
     m.armR.rotation.x = moving ? Math.sin(phase) * 0.55 : 0;
     if (attackProgress > 0) m.armR.rotation.x = -1.6 + attackSwing;
-    // head bob
+    // head bob — keep the head attached to the neck (group base y = 1.70),
+    // and follow the torso when crouching so the neck doesn't detach.
     m.head.rotation.y = clamp(this.pitch * 0.35, -0.7, 0.7);
-    m.head.position.y = 0;
-    m.torso.position.y = this.crouching ? -0.18 : lerp(m.torso.position.y, 0, dt * 10);
+    const crouchDrop = this.crouching ? -0.18 : lerp(m.torso.position.y, 0, dt * 10);
+    m.head.position.y = 1.70 + crouchDrop;
+    m.torso.position.y = crouchDrop;
   }
 
   isMoving() { return this.speed > 0.8; }
