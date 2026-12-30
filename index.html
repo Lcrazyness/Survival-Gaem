@@ -16,21 +16,42 @@
 <body>
 <div id="app"></div>
 <div id="ui"></div>
-<div id="splash" style="position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#0a0f0d;">
-  <div style="text-align:center;color:#e8e4d5;font-family:system-ui,sans-serif;">
-    <div style="font-size:15px;letter-spacing:6px;color:#e0a850;margin-bottom:14px;font-weight:800;">SURVIVAL&nbsp;GAEM</div>
-    <div style="display:inline-block;width:34px;height:34px;border:3px solid rgba(224,168,80,0.25);border-top-color:#e0a850;border-radius:50%;animation:splashspin 0.9s linear infinite;"></div>
-    <div style="font-size:12px;color:#a89f86;margin-top:14px;letter-spacing:1px;">Weaving the world…</div>
+
+<!-- Static menu — renders instantly, engine loads in the background -->
+<div id="boot-static" style="position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#0a0f0d;">
+  <div style="text-align:center;color:#e8e4d5;font-family:system-ui,sans-serif;max-width:480px;padding:0 24px;">
+    <div style="font-size:15px;letter-spacing:6px;color:#e0a850;margin-bottom:8px;font-weight:800;">SURVIVAL&nbsp;GAEM</div>
+    <div style="font-size:13px;color:#a89f86;margin-bottom:22px;">A Prehistoric Open-World Survival</div>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+      <button id="btn-new-static" style="cursor:pointer;font-family:inherit;font-size:15px;letter-spacing:1px;font-weight:700;color:#0a0f0d;background:#e0a850;border:none;border-radius:10px;padding:12px 26px;">⚔&nbsp;&nbsp;New World</button>
+      <button id="btn-continue-static" style="cursor:pointer;font-family:inherit;font-size:15px;letter-spacing:1px;font-weight:600;color:#e8e4d5;background:#1a211a;border:1px solid #3a4238;border-radius:10px;padding:12px 22px;">▶&nbsp;&nbsp;Continue</button>
+    </div>
+    <div id="boot-note" style="font-size:12px;color:#a89f86;margin-top:18px;letter-spacing:0.5px;">Loading the engine…</div>
   </div>
 </div>
-<style>
-@keyframes splashspin { to { transform: rotate(360deg); } }
-</style>
-<script type="module" src="/src/main.js"></script>
+
 <script>
-// Hide the splash once the module runs — it clears itself when the Game mounts.
-window.__hideSplash = function () { var s = document.getElementById('splash'); if (s) s.remove(); };
-window.addEventListener('error', function () { var s = document.getElementById('splash'); if (s) s.innerHTML = '<div style="text-align:center;color:#e8e4d5;font-family:system-ui;max-width:420px;padding:0 24px;"><div style="font-size:40px;margin-bottom:12px;">⚠️</div><h2 style="color:#e0a850;letter-spacing:2px;margin:0 0 8px;font-size:18px;">The world wouldn't weave</h2><p style="color:#a89f86;font-size:13px;line-height:1.6;margin:0;">Something crashed on load. Check the browser console (F12) for the error, then reload — or try Chrome/Edge with hardware acceleration enabled.</p></div>'; });
+(function () {
+  var staticBoot = false;
+  function note(text) { var n = document.getElementById('boot-note'); if (n) n.textContent = text; }
+  function start(action) {
+    if (staticBoot) return;
+    staticBoot = true;
+    note('Starting…');
+    if (window.__bootGame) { window.__bootGame(action); return; }
+    var tries = 0;
+    var iv = setInterval(function () {
+      tries++;
+      if (window.__bootGame) { clearInterval(iv); window.__bootGame(action); }
+      else if (tries > 150) { clearInterval(iv); note('The world wouldn’t weave — check your connection or WebGL.'); }
+    }, 100);
+  }
+  var btnNew = document.getElementById('btn-new-static');
+  var btnCont = document.getElementById('btn-continue-static');
+  if (btnNew) btnNew.addEventListener('click', function () { start('new'); });
+  if (btnCont) btnCont.addEventListener('click', function () { start('continue'); });
+})();
 </script>
+<script type="module" src="/src/main.js"></script>
 </body>
 </html>
