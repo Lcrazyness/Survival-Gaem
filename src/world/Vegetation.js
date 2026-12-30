@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../core/Config.js';
 import { mulberry32, hashSeed, pick } from '../core/RNG.js';
-import { getTextures, sharedClone } from '../core/Textures.js';
+import { getTextures, sharedClone, sharedNormalClone } from '../core/Textures.js';
 
 // Shared geometries/materials (created once per renderer)
 let GEO = null;
@@ -13,11 +13,12 @@ function mat(THREE, color, roughness = 0.9, map = null, repeat = 1) {
   const key = color + '_' + roughness + '_' + mapKey + '_' + repeat;
   if (matCache.has(key)) return matCache.get(key);
   const tex = map ? sharedClone(THREE, map._textureId, repeat) : null;
+  const nm = map ? sharedNormalClone(THREE, map._textureId, repeat) : null;
   const m = new THREE.MeshStandardMaterial({
     color, roughness, metalness: 0,
     map: tex,
-    bumpMap: tex,
-    bumpScale: tex ? 0.06 : 0,
+    normalMap: nm,
+    normalScale: nm ? new THREE.Vector2(0.9, 0.9) : undefined,
   });
   matCache.set(key, m);
   return m;

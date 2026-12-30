@@ -212,6 +212,8 @@ export class UI {
   // SCREENS
   // ===========================================================
   showMainMenu() {
+    document.getElementById('vignette')?.classList.add('hidden');
+    document.getElementById('grain')?.classList.add('hidden');
     this._el['main-menu'].classList.remove('hidden');
     this._el['hud'].classList.add('hidden');
     this._el['death-screen'].classList.add('hidden');
@@ -222,9 +224,13 @@ export class UI {
 
   hideMainMenu() {
     this._el['main-menu']?.classList.add('hidden');
+    document.getElementById('vignette')?.classList.remove('hidden');
+    document.getElementById('grain')?.classList.remove('hidden');
   }
 
   showGame() {
+    document.getElementById('vignette')?.classList.remove('hidden');
+    document.getElementById('grain')?.classList.remove('hidden');
     this._el['main-menu'].classList.add('hidden');
     this._el['hud'].classList.remove('hidden');
     this._el['death-screen'].classList.add('hidden');

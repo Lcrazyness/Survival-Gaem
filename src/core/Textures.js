@@ -4,10 +4,12 @@ import {
   barkTexture, rockTexture, grassTexture, sandTexture, forestFloorTexture,
   leafCanopyTexture, furTexture, skinTexture, woodTexture, stoneTexture,
   leatherTexture, waterTexture, groundSpeckleTexture, rippleTexture,
+  normalMapFromCanvas,
 } from './TextureGen.js';
 
 let CACHE = null;
 const CLONE_CACHE = new Map();
+const NORMAL_CACHE = new Map();
 
 function probeCanvas() {
   try {
@@ -75,3 +77,16 @@ export function sharedClone(THREE_NS, key, repeat = 1) {
 }
 
 export function setRepeat(tex, x, y = x) { if (tex) tex.repeat.set(x, y); }
+
+// A repeat-tuned normal-map clone derived from a shared texture. Cached.
+export function sharedNormalClone(THREE_NS, key, repeat = 1, intensity = 2.2) {
+  const T = getTextures(THREE_NS);
+  const src = T[key];
+  if (!src || !src.image) return null;
+  const cacheKey = key + ':nm:' + repeat + ':' + intensity;
+  if (NORMAL_CACHE.has(cacheKey)) return NORMAL_CACHE.get(cacheKey);
+  const c = normalMapFromCanvas(THREE_NS, src.image, { intensity });
+  c.repeat.set(repeat, repeat);
+  NORMAL_CACHE.set(cacheKey, c);
+  return c;
+}

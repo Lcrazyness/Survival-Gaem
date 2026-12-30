@@ -343,3 +343,43 @@ export function stripeTexture(THREE, color, stripeColor, stripeWidth = 6, size =
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+// ------------------------------------------------------------------
+// Normal map from a luminance canvas — standard Sobel-gradient trick.
+// Applied to bark/rock/stone/leather/fur/skin/water so surfaces read as
+// relief, not just color.
+// ------------------------------------------------------------------
+export function normalMapFromCanvas(THREE, srcCanvas, { intensity = 2.2 } = {}) {
+  const size = srcCanvas.width;
+  const srcCtx = srcCanvas.getContext('2d');
+  const src = srcCtx.getImageData(0, 0, size, size).data;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const out = ctx.createImageData(size, size);
+  const data = out.data;
+  const lum = (x, y) => {
+    const xx = Math.min(size - 1, Math.max(0, x));
+    const yy = Math.min(size - 1, Math.max(0, y));
+    const i = (yy * size + xx) * 4;
+    return 0.299 * src[i] + 0.587 * src[i + 1] + 0.114 * src[i + 2];
+  };
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const rx = lum(x + 1, y) - lum(x - 1, y);
+      const ry = lum(x, y + 1) - lum(x, y - 1);
+      const nx = -rx * intensity, ny = -ry * intensity, nz = 1;
+      const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      const i = (y * size + x) * 4;
+      data[i] = (nx / len * 0.5 + 0.5) * 255;
+      data[i + 1] = (ny / len * 0.5 + 0.5) * 255;
+      data[i + 2] = (nz / len * 0.5 + 0.5) * 255;
+      data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}

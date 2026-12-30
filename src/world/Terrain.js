@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../core/Config.js';
 import { BIOMES } from './Biomes.js';
 import { mulberry32 } from '../core/RNG.js';
-import { sharedClone } from '../core/Textures.js';
+import { sharedClone, sharedNormalClone } from '../core/Textures.js';
 
 const PALETTE_VAR = 0.05;
 
@@ -14,17 +14,18 @@ export class Terrain {
     this.THREE = THREE_NS;
     this.chunkSize = CONFIG.world.chunkSize;         // cells per chunk edge
     this.cellsPerChunk = CONFIG.world.chunkSize;
-    this.segments = 28;                              // segments per chunk edge
+    this.segments = 48;                              // segments per chunk edge
     this.chunks = new Map();                         // key -> { mesh, lod }
     const N = world.cells;
     this.chunkCols = Math.ceil(N / this.chunkSize);
     this.chunkRows = Math.ceil(N / this.chunkSize);
     const speckle = sharedClone(THREE, 'groundSpeckle', 6);
+    const speckleNormal = sharedNormalClone(THREE, 'groundSpeckle', 6, 1.8);
     this.material = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 1, metalness: 0, flatShading: false,
       map: speckle,
-      bumpMap: speckle,
-      bumpScale: 0.08,
+      normalMap: speckleNormal,
+      normalScale: new THREE.Vector2(0.5, 0.5),
     });
     this.material.shadowSide = THREE.FrontSide;
     // How many new chunks we build per frame. Spreading the initial chunk
@@ -63,6 +64,10 @@ export class Terrain {
         const fz = y0 + (j / segs) * sizeZ;
         const wx = (fx + 0.5) * cs;
         const wz = (fz + 0.5) * cs;
+        // neighbour-height slope for hill shading
+        const h2 = world.getHeight(wx + 4, wz);
+        const h3 = world.getHeight(wx, wz + 4);
+        const slope = Math.hypot(h2 - world.getHeight(wx, wz), h3 - world.getHeight(wx, wz)) / 4;
         const h = world.getHeight(wx, wz);
         const wIdx = j * vertsPerRow + i;
         positions[wIdx * 3 + 0] = wx;
@@ -74,14 +79,17 @@ export class Terrain {
           biomeColorCache.set(bId, new THREE.Color(BIOMES[bId]?.color ?? '#6b6b6b'));
         }
         color.copy(biomeColorCache.get(bId));
-        const variation = (rng() - 0.5) * 2 * PALETTE_VAR * 255;
-        // darken slightly near water for depth
         const wetBand = Math.max(0, 1 - (h - this.world.waterLevel) / 3);
-        color.offsetHSL(0, 0, -wetBand * 0.12);
-        const v = 1 + (rng() - 0.5) * 0.16;
-        colors[wIdx * 3 + 0] = Math.min(1, color.r * v);
-        colors[wIdx * 3 + 1] = Math.min(1, color.g * v);
-        colors[wIdx * 3 + 2] = Math.min(1, color.b * v);
+        // beach-sand near water level
+        if (wetBand > 0.55) color.lerp(new THREE.Color(0xcdbb7d), wetBand * 0.5);
+        // rock tint on steep slopes
+        if (slope > 1.35) color.lerp(new THREE.Color(0x6f6a60), Math.min(0.62, (slope - 1.35) * 0.28));
+        // brightness variation slightly richer
+        const v = 0.92 + (rng() - 0.5) * 0.26;
+        const wetShade = 1 - wetBand * 0.14;
+        colors[wIdx * 3 + 0] = Math.min(1, color.r * v * wetShade);
+        colors[wIdx * 3 + 1] = Math.min(1, color.g * v * wetShade);
+        colors[wIdx * 3 + 2] = Math.min(1, color.b * v * wetShade);
       }
     }
     for (let j = 0; j < segs; j++) {
