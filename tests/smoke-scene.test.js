@@ -69,6 +69,32 @@ describe('Headless scene smoke', () => {
     expect(model.overlay.head.visible).toBe(false);
   });
 
+  it('vegetation renders each chunk only when it changes (not per frame)', () => {
+    const world = new WorldGen('smoke-5');
+    const scene = new THREE.Scene();
+    const veg = new VegetationSystem(scene, world, THREE);
+    const cs = world.cellSize, step = CONFIG.world.chunkSize;
+    const pcx = Math.floor(world.spawn.x / (cs * step));
+    const pcy = Math.floor(world.spawn.y / (cs * step));
+    veg.update(world.spawn.x, world.spawn.y, 1, 0);
+    const key = veg._key(pcx, pcy);
+    const first = veg.chunks.get(key)?.rendered;
+    expect(first).toBeTruthy();
+    // consecutive frames with no changes must NOT re-render the chunk
+    veg.update(world.spawn.x, world.spawn.y, 1, 0.016);
+    veg.update(world.spawn.x, world.spawn.y, 1, 0.032);
+    const second = veg.chunks.get(key)?.rendered;
+    expect(second).toBe(first); // same rendered object -> no rebuild
+    // killing a node marks the chunk dirty -> next update re-renders it
+    const node = veg.chunks.get(key).nodes.find(n => n.alive);
+    expect(node).toBeTruthy();
+    veg.killNode(node, 30, 1.0);
+    veg.update(world.spawn.x, world.spawn.y, 1, 1.1);
+    const after = veg.chunks.get(key)?.rendered;
+    expect(after).not.toBe(first);
+    veg.dispose();
+  });
+
   it('terrain heights are within sane range', () => {
     const world = new WorldGen('smoke-4');
     for (let i = 0; i < world.heights.length; i++) {
