@@ -209,37 +209,6 @@ export class UI {
     this._el['main-menu']?.classList.add('hidden');
   }
 
-  // ---- loading splash (full-screen, real progress) ----
-  showLoading(msg = 'Weaving the world…') {
-    document.getElementById('splash')?.remove();
-    const s = document.createElement('div');
-    s.id = 'splash';
-    s.style.cssText = 'position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#0a0f0d;';
-    s.innerHTML = `
-      <div style="text-align:center;color:#e8e4d5;font-family:system-ui,sans-serif;max-width:440px;padding:0 24px;">
-        <div style="font-size:15px;letter-spacing:6px;color:#e0a850;margin-bottom:14px;font-weight:800;">SURVIVAL&nbsp;GAEM</div>
-        <div style="display:inline-block;width:34px;height:34px;border:3px solid rgba(224,168,80,0.25);border-top-color:#e0a850;border-radius:50%;animation:splashspin 0.9s linear infinite;"></div>
-        <div id="splash-msg" style="font-size:12px;color:#a89f86;margin-top:14px;letter-spacing:1px;">${msg}</div>
-        <div style="width:280px;height:6px;background:#2b322a;border-radius:3px;margin:16px auto 0;overflow:hidden;">
-          <div id="splash-fill" style="height:100%;width:0%;background:#e0a850;transition:width 0.15s;"></div>
-        </div>
-      </div>`;
-    document.body.appendChild(s);
-    this.setLoadProgress(0);
-  }
-
-  setLoadProgress(p) {
-    const pct = Math.max(0, Math.min(1, p));
-    const fill = document.getElementById('splash-fill');
-    const msg = document.getElementById('splash-msg');
-    if (fill) fill.style.width = Math.round(pct * 100) + '%';
-    if (msg) msg.textContent = pct >= 1 ? 'World ready' : `Weaving the world… ${Math.round(pct * 100)}%`;
-  }
-
-  hideLoading() {
-    document.getElementById('splash')?.remove();
-  }
-
   showGame() {
     this._el['main-menu'].classList.add('hidden');
     this._el['hud'].classList.remove('hidden');
