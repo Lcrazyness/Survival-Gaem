@@ -2,9 +2,13 @@
 import * as THREE from 'three';
 import { BUILDING_BY_ID } from '../crafting/Recipes.js';
 import { ITEMS } from '../inventory/Items.js';
+import { sharedClone } from '../core/Textures.js';
 
 export const GRID = 2; // meters per cell
 export const TILTED_ROT = 0; // pieces rotate 0/90/180/270
+
+const WOOD_IDS = new Set(['wood_wall', 'wood_floor', 'wood_roof', 'workbench', 'chest', 'fence', 'campfire', 'wood_gate']);
+const STONE_IDS = new Set(['stone_foundation', 'stone_wall', 'pillar', 'furnace', 'cooking_station']);
 
 export class BuildingManager {
   constructor(scene, world, THREE_NS) {
@@ -40,7 +44,13 @@ export class BuildingManager {
     const def = BUILDING_BY_ID[id];
     const THREE = this.THREE;
     const geo = this._geo(id, def);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: def.color ?? '#8a867c', roughness: 0.92 }));
+    const map = WOOD_IDS.has(id) ? sharedClone(THREE, 'wood', 1.7) : (STONE_IDS.has(id) ? sharedClone(THREE, 'stone', 1.7) : null);
+    const mat = new THREE.MeshStandardMaterial({
+      color: def.color ?? '#8a867c', roughness: 0.92, metalness: 0,
+      map, bumpMap: map, bumpScale: 0.05,
+    });
+    if (mat.map) { mat.map.needsUpdate = true; mat.map.repeat.set(1.7, 1.7); }
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = true; mesh.receiveShadow = true;
     const { x, z } = gridToWorld(gx, gz);
     const y = this.world.getHeight(x, z);

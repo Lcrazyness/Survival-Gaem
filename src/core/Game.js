@@ -10,6 +10,7 @@ import { Landmarks } from '../world/Landmarks.js';
 import { Environment } from '../world/Environment.js';
 import { Player } from '../player/Player.js';
 import { CameraRig } from '../player/CameraRig.js';
+import { resolveBindings, actionForCode, keyLabel, BINDING_MAP } from './Bindings.js';
 import { buildWeaponMesh, setArmorOverlays, armorColorFor } from '../player/PlayerModel.js';
 import { Combat } from '../combat/Combat.js';
 import { AnimalManager } from '../animals/AnimalManager.js';
@@ -34,6 +35,7 @@ export class Game {
     this.saveManager = new SaveManager();
     this.settings = this._loadSettings();
     this.ui = new UI(this);
+    this._loadBindings();
     this.ui.isTouch = ('ontouchstart' in window) && window.matchMedia('(max-width: 900px)').matches;
     if (showMenu) this.ui.showMainMenu();
 
@@ -118,31 +120,27 @@ export class Game {
   }
 
   _onKeyDown(e) {
+    if (this.ui?._capturingBind) return;              // settings rebind in progress
     if (e.repeat) return;
     this.keys[e.code] = true;
     if (!this.world) return;               // not in game yet
     const code = e.code;
-    if (code === 'Escape') { this.togglePauseMenu(); return; }
-    if (code === 'KeyI') { this.togglePanel('inventory'); return; }
-    if (code === 'KeyC') { this.togglePanel('crafting'); return; }
-    if (code === 'KeyB') { this.togglePanel('building'); return; }
-    if (code === 'KeyQ') { this.togglePanel('quests'); return; }
-    if (code === 'KeyM') { this.togglePanel('map'); return; }
-    if (code === 'KeyF') { this.toggleCamera(); return; }
-    if (code === 'KeyE') { this.tryInteract(); return; }
-    if (code === 'Digit1') this.selectedHotbar = 0;
-    if (code === 'Digit2') this.selectedHotbar = 1;
-    if (code === 'Digit3') this.selectedHotbar = 2;
-    if (code === 'Digit4') this.selectedHotbar = 3;
-    if (code === 'Digit5') this.selectedHotbar = 4;
-    if (code === 'Digit6') this.selectedHotbar = 5;
-    if (code === 'Digit7') this.selectedHotbar = 6;
-    if (code === 'Digit8') this.selectedHotbar = 7;
-    if (code === 'Digit9') this.selectedHotbar = 8;
-    if (code === 'KeyR' && this.buildMode) { this.rotateGhost(); return; }
-    if (code === 'KeyP') { this.showSaveSlots(); return; }
-    if (code === 'KeyH') { this.togglePanel('help'); return; }
-    if (code === 'Enter' && !this.world) { this.showNewWorld(); return; }
+    const action = this._actionForCode(code);
+    if (action === 'pause') { this.togglePauseMenu(); return; }
+    if (action === 'inventory') { this.togglePanel('inventory'); return; }
+    if (action === 'crafting') { this.togglePanel('crafting'); return; }
+    if (action === 'building') { this.togglePanel('building'); return; }
+    if (action === 'quests') { this.togglePanel('quests'); return; }
+    if (action === 'map') { this.togglePanel('map'); return; }
+    if (action === 'camera') { this.toggleCamera(); return; }
+    if (action === 'interact') { this.tryInteract(); return; }
+    if (action === 'help') { this.togglePanel('help'); return; }
+    if (action === 'saveSlots') { this.showSaveSlots(); return; }
+    if (action === 'ghostRotate' && this.buildMode) { this.rotateGhost(); return; }
+    if (code.startsWith('Digit')) {
+      const i = +code.slice(5);
+      if (i >= 1 && i <= 9) this.selectedHotbar = i - 1;
+    }
   }
 
   _onMouseDown(e) {
@@ -163,19 +161,64 @@ export class Game {
   }
 
   rotateCamera(dx, dy) {
-    const s = this.settings.sensitivity;
-    this.cameraRig.rotate(dx * s, dy * s);
+    // The rig owns the final sensitivity scale (0.0028 × settings.sensitivity);
+    // we only pass the raw mouse delta, with the invert toggle applied here.
+    this.cameraRig.rotate(dx, (this.settings.invertLook ? -dy : dy));
   }
 
   // ===========================================================
   // SETTINGS
   // ===========================================================
+  // ===========================================================
+  // KEYBINDINGS
+  // ===========================================================
+  _loadBindings() {
+    this._bindings = resolveBindings(this.settings.bindings);
+  }
+
+  // Returns the resolved codes for one action (e.g. 'moveForward').
+  _actionCodes(actionId) { return this._bindings[actionId] ?? []; }
+
+  // Which action (if any) triggers on this code?
+  _actionForCode(code) { return actionForCode(this._bindings, code); }
+
+  // Set a single action binding to a single code (user rebind).
+  setBinding(actionId, code) {
+    if (!BINDING_MAP[actionId]) return;
+    const next = { ...(this.settings.bindings ?? {}) };
+    // steal: drop this code's override on other actions
+    for (const action of Object.keys(next)) {
+      if (action !== actionId && next[action]?.includes(code)) delete next[action];
+    }
+    next[actionId] = [code];
+    this.settings.bindings = next;
+    this._loadBindings();
+    this._saveSettings();
+  }
+
+  resetBindings() {
+    if (this.settings.bindings) { delete this.settings.bindings; }
+    this._loadBindings();
+    this._saveSettings();
+  }
+
   setQuality(q) {
     this.settings.quality = q;
     this.renderer.setPixelRatio(q === 'high' ? 2 : q === 'low' ? 1 : 1.5);
     this.renderer.shadowMap.enabled = q !== 'low';
     this._saveSettings();
   }
+  toggleFullscreen() {
+    const next = !document.fullscreenElement;
+    if (next) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+    this.settings.fullscreen = next;
+    this._saveSettings();
+  }
+
   _saveSettings() { this.saveManager.saveSettings('game', this.settings); }
 
   // ===========================================================
@@ -428,15 +471,16 @@ export class Game {
   _input() {
     const touch = this._touchStick ?? { x: 0, y: 0 };
     const keys = this.keys;
-    const forward = (keys['KeyW'] ? 1 : 0) + (keys['ArrowUp'] ? 1 : 0) + (touch.y < -0.25 ? 1 : 0);
-    const back = (keys['KeyS'] ? 1 : 0) + (keys['ArrowDown'] ? 1 : 0) + (touch.y > 0.25 ? 1 : 0);
-    const left = (keys['KeyA'] ? 1 : 0) + (keys['ArrowLeft'] ? 1 : 0) + (touch.x < -0.25 ? 1 : 0);
-    const right = (keys['KeyD'] ? 1 : 0) + (keys['ArrowRight'] ? 1 : 0) + (touch.x > 0.25 ? 1 : 0);
+    const bound = (action) => (this._bindings?.[action] ?? []).some(c => keys[c]);
+    const forward = (bound('moveForward') ? 1 : 0) + (touch.y < -0.25 ? 1 : 0);
+    const back = (bound('moveBack') ? 1 : 0) + (touch.y > 0.25 ? 1 : 0);
+    const left = (bound('moveLeft') ? 1 : 0) + (touch.x < -0.25 ? 1 : 0);
+    const right = (bound('moveRight') ? 1 : 0) + (touch.x > 0.25 ? 1 : 0);
     return {
       forward: !!forward, back: !!back, left: !!left, right: !!right,
-      sprint: !!keys['ShiftLeft'] || !!keys['ShiftRight'] || this._touchSprint,
-      crouch: !!keys['ControlLeft'] || !!keys['ControlRight'],
-      jump: !!keys['Space'] || !!this._touchJumpHeld,
+      sprint: bound('sprint') || this._touchSprint,
+      crouch: bound('crouch'),
+      jump: bound('jump') || !!this._touchJumpHeld,
     };
   }
 

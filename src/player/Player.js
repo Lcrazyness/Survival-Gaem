@@ -45,8 +45,11 @@ export class Player {
   getForward() {
     return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
   }
+  // Screen-right direction for the camera behind the player: facing is
+  // (sin(yaw), 0, cos(yaw)); right is facing rotated -90°, which with this
+  // coordinate convention is (-cos(yaw), 0, sin(yaw)).
   getRight() {
-    return new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    return new THREE.Vector3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
   }
 
   update(dt, input) {
