@@ -193,4 +193,18 @@ export class Environment {
   }
 
   fireLightCount() { return this.fireLights.length; }
+
+  dispose() {
+    this.scene.remove(this.sun);
+    this.scene.remove(this.sun.target);
+    this.scene.remove(this.hemi);
+    this.scene.remove(this.rain);
+    this.rain.geometry.dispose();
+    this.rainMat.dispose();
+    this.scene.remove(this.sky);
+    this.sky.geometry.dispose();
+    this.sky.material.dispose();
+    for (const fl of this.fireLights) this.scene.remove(fl.light);
+    this.fireLights = [];
+  }
 }

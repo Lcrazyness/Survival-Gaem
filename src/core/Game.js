@@ -184,18 +184,45 @@ export class Game {
   newWorld(slot = 1, seed = null) {
     this.ui.hidePanel?.();
     const seedStr = seed ?? Math.floor(Math.random() * 1e9).toString(36);
-    this.resetGame(seedStr, slot);
+    return this.startWorld(seedStr, slot, { fresh: true });
   }
 
-  resetGame(seed, slot) {
-    // tear down existing
-    if (this.world) this._disposeWorld();
+  // Starts a world quickly by building the height grid in small slices over
+  // several frames, so the browser stays responsive and the splash shows
+  // real progress instead of a frozen tab. The heavy tail (terrain,
+  // vegetation, landmarks, player, NPCs, animals) assembles once the grid is
+  // ready, and terrain/vegetation chunks keep building a few at a time.
+  async startWorld(seed, slot, { fresh = true } = {}) {
+    if (this._loading) return;
+    this._loading = true;
+    try {
+      this.ui.hideMainMenu();
+      this.ui.showLoading();
+      if (this.world || this.terrain) this._disposeWorld();
+
+      const world = new WorldGen(seed, { lazy: true });
+      await world.buildAsync((p) => this.ui.setLoadProgress(p));
+
+      this.ui.setLoadProgress(0.97);
+      this._buildWorldSync(seed, slot, world, { fresh });
+      this.ui.setLoadProgress(1);
+      this.ui.hideLoading();
+    } catch (err) {
+      console.error('[Survival Gaem] world build failed:', err);
+      this.ui.hideLoading();
+      this.ui.showMainMenu();
+      this.toast?.('The world didn\'t weave — try again', 'bad');
+    } finally {
+      this._loading = false;
+    }
+  }
+
+  _buildWorldSync(seed, slot, world, { fresh = true } = {}) {
     this.settings.camera = this.settings.camera || 'third';
     this.seed = seed;
     this.slot = slot;
 
-    // world
-    this.world = new WorldGen(seed);
+    this.world = world;
     this.terrain = new Terrain(this.world, this.scene, THREE);
     this.water = new Water(this.scene, this.world, THREE);
     this.vegetation = new VegetationSystem(this.scene, this.world, THREE);
@@ -228,8 +255,6 @@ export class Game {
     this.inventory.addItem('leaf', 4);
     this.inventory.addItem('fiber', 2);
 
-    // initial quests state
-
     // spawn NPCs & animals
     this.tribes.spawn(this.world.spawn.x, this.world.spawn.y);
     this.animals.spawnAround(this.player.position, 45, 14);
@@ -256,21 +281,24 @@ export class Game {
     this._deathing = false;
     this._syncArmament();
     this._saveSettings();
-    this.toast('The beginning of your journey — explore & survive', 'good');
+    if (fresh) this.toast('The beginning of your journey — explore & survive', 'good');
   }
 
   _disposeWorld() {
     for (const c of [this.vegetation, this.terrain, this.water, this.landmarks, this.animals, this.buildings, this.tribes]) {
       try { c.dispose?.(); } catch (e) { /* ignore */ }
     }
+    try { this.environment?.dispose?.(); } catch (e) { /* ignore */ }
     if (this.player) this.player.destroy();
+    this.environment = null;
     this.world = null; this.player = null; this.cameraRig = null;
   }
 
-  continueGame(slot) {
+  async continueGame(slot) {
     const data = this.saveManager.load(slot);
-    if (!data) { this.newWorld(slot); return; }
-    this.resetGame(data.seed, slot);
+    if (!data) { await this.newWorld(slot); return; }
+    await this.startWorld(data.seed, slot, { fresh: false });
+    if (!this.world) return;
     // load state
     const inv = Inventory.deserialize(data.inventory);
     this.inventory = inv;

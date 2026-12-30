@@ -6,7 +6,7 @@ import { BIOMES, biomeOf, surfaceTreeByBiome } from './Biomes.js';
 import { mulberry32 } from '../core/RNG.js';
 
 export class WorldGen {
-  constructor(seed) {
+  constructor(seed, { lazy = false } = {}) {
     this.seed = seed;
     this.noise = new Noise2D(hashSeed('elev:' + seed));
     this.moistNoise = new Noise2D(hashSeed('moist:' + seed));
@@ -21,7 +21,24 @@ export class WorldGen {
     this.riverPath = [];
     this.landmarks = [];
     this.spawn = null;
-    this._build();
+    if (!lazy) this._build();
+  }
+
+  // Builds the heightmap/biomes over several frames so the browser
+  // stays responsive and the loading splash can show real progress.
+  // Yields to the event loop between rows so the UI can paint.
+  async buildAsync(onProgress) {
+    const N = this.cells;
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) this._computeCell(x, y);
+      if ((y & 7) === 7) {
+        onProgress?.((y + 1) / N);
+        await nextFrame();
+      }
+    }
+    this._placeRiver();
+    this._placeLandmarks();
+    onProgress?.(1);
   }
 
   _riverMeta(t) {
@@ -45,36 +62,38 @@ export class WorldGen {
 
   _build() {
     const N = this.cells;
-    const size = WORLD_SIZE;
     for (let y = 0; y < N; y++) {
-      for (let x = 0; x < N; x++) {
-        const idx = y * N + x;
-        const nx = x / N, ny = y / N;
-
-        const elev = this.noise.fbm(nx * 6.5, ny * 6.5, 5, 2.1, 0.52);        // -1..1
-        const ridge = this.noise.ridged(nx * 4.2 + 10, ny * 4.2 - 7, 3);       // 0..1
-        const moist = (this.moistNoise.fbm(nx * 5.2 + 30, ny * 5.2 - 18, 3) + 1) / 2; // 0..1
-        const volcMask = this.volcanicNoise.fbm(nx * 3.4 - 40, ny * 3.4 + 25, 3);
-
-        const dx = nx - 0.5, dy = ny - 0.5;
-        const distFromCenter = Math.sqrt(dx * dx + dy * dy) * 1.9;
-        let h = 14 + elev * 26 + ridge * 16 - distFromCenter * 36;
-        if (volcMask > 0.12) h += (volcMask - 0.12) * 70;
-        h -= Math.max(0, (Math.max(Math.abs(dx), Math.abs(dy)) - 0.45) * 110);
-
-        const rd = this._riverDist(x, y);
-        if (rd < 40) {
-          const target = this.waterLevel - 1.8;
-          const blend = Math.max(0, 1 - rd / 40);
-          h = h * (1 - blend) + target * blend;
-        }
-
-        this.heights[idx] = h;
-        this.biomes[idx] = biomeOf(h, moist, volcMask, rd, h < this.waterLevel, this.waterLevel);
-      }
+      for (let x = 0; x < N; x++) this._computeCell(x, y);
     }
     this._placeRiver();
     this._placeLandmarks();
+  }
+
+  _computeCell(x, y) {
+    const N = this.cells;
+    const idx = y * N + x;
+    const nx = x / N, ny = y / N;
+
+    const elev = this.noise.fbm(nx * 6.5, ny * 6.5, 5, 2.1, 0.52);        // -1..1
+    const ridge = this.noise.ridged(nx * 4.2 + 10, ny * 4.2 - 7, 3);       // 0..1
+    const moist = (this.moistNoise.fbm(nx * 5.2 + 30, ny * 5.2 - 18, 3) + 1) / 2; // 0..1
+    const volcMask = this.volcanicNoise.fbm(nx * 3.4 - 40, ny * 3.4 + 25, 3);
+
+    const dx = nx - 0.5, dy = ny - 0.5;
+    const distFromCenter = Math.sqrt(dx * dx + dy * dy) * 1.9;
+    let h = 14 + elev * 26 + ridge * 16 - distFromCenter * 36;
+    if (volcMask > 0.12) h += (volcMask - 0.12) * 70;
+    h -= Math.max(0, (Math.max(Math.abs(dx), Math.abs(dy)) - 0.45) * 110);
+
+    const rd = this._riverDist(x, y);
+    if (rd < 40) {
+      const target = this.waterLevel - 1.8;
+      const blend = Math.max(0, 1 - rd / 40);
+      h = h * (1 - blend) + target * blend;
+    }
+
+    this.heights[idx] = h;
+    this.biomes[idx] = biomeOf(h, moist, volcMask, rd, h < this.waterLevel, this.waterLevel);
   }
 
   _placeRiver() {
@@ -175,3 +194,11 @@ export class WorldGen {
 }
 
 function lerpNum(a, b, t) { return a + (b - a) * t; }
+
+// Yield to the browser so UI can paint progress between slices.
+function nextFrame() {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(resolve);
+    else setTimeout(resolve, 0);
+  });
+}

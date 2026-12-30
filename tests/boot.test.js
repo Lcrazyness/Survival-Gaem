@@ -60,7 +60,7 @@ describe('Game boot (headless)', () => {
     });
     const { Game } = await import('../src/core/Game.js');
     const game = new Game();
-    game.newWorld(1, 'test-seed-boot');
+    await game.newWorld(1, 'test-seed-boot');
     expect(game.world).toBeTruthy();
     expect(game.player).toBeTruthy();
     expect(game.inventory).toBeTruthy();
