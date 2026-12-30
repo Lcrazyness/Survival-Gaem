@@ -66,9 +66,8 @@ export function buildNodesForChunk(world, cx, cy) {
 
   for (let y = y0; y < y1; y++) {
     for (let x = x0; x < x1; x++) {
-      const idx = y * N + x;
-      const h = world.heights[idx];
-      const b = world.biomes[idx];
+      const h = world.getHeight((x + 0.5) * cs, (y + 0.5) * cs);
+      const b = world.getBiomeAt((x + 0.5) * cs, (y + 0.5) * cs);
       if (h < world.waterLevel + 1.5) continue;           // skip near water/rocks
       const wx = (x + 0.5) * cs, wz = (y + 0.5) * cs;
       const r = rng();

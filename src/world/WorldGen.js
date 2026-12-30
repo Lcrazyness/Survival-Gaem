@@ -18,26 +18,79 @@ export class WorldGen {
     const N = this.cells;
     this.heights = new Float32Array(N * N);
     this.biomes = new Array(N * N);
+    this._built = new Uint8Array(N * N);
     this.riverPath = [];
     this.landmarks = [];
     this.spawn = null;
     if (!lazy) this._build();
   }
 
+  // Compute a cell (in bulk). Cells are memoized — calling this for a cell
+  // that has already been built is a no-op. Lazy mode uses this to build
+  // cells on demand.
+  _ensureCell(x, y) {
+    if (x < 0 || y < 0 || x >= this.cells || y >= this.cells) return;
+    const idx = y * this.cells + x;
+    if (this._built[idx]) return;
+    this._computeCell(x, y);
+    this._built[idx] = 1;
+  }
+
+  // Build the cells inside [x0..x1) x [y0..y1) synchronously.
+  _buildRegion(x0, y0, x1, y1) {
+    const x1c = Math.min(x1, this.cells), y1c = Math.min(y1, this.cells);
+    const x0c = Math.max(0, x0), y0c = Math.max(0, y0);
+    for (let y = y0c; y < y1c; y++) {
+      for (let x = x0c; x < x1c; x++) this._ensureCell(x, y);
+    }
+  }
+
+  // Picks a grassland spawn inside the given cell region (deterministic).
+  // Used on the lazy path so the player can start immediately.
+  placeSpawn(x0, y0, x1, y1) {
+    const N = this.cells, cs = this.cellSize;
+    const rng = mulberry32(hashSeed('spawn:' + this.seed));
+    let spawn = null;
+    for (let attempt = 0; attempt < 800; attempt++) {
+      const x = x0 + Math.floor(rng() * (x1 - x0));
+      const y = y0 + Math.floor(rng() * (y1 - y0));
+      const idx = y * N + x;
+      if (this.biomes[idx] === 'grassland' && this.heights[idx] > 12) { spawn = { x, y }; break; }
+    }
+    if (!spawn) {
+      // Fall back to the centre of the region — it is always built.
+      spawn = { x: Math.floor((x0 + x1) / 2), y: Math.floor((y0 + y1) / 2) };
+    }
+    this.spawn = { x: (spawn.x + 0.5) * cs, y: (spawn.y + 0.5) * cs };
+  }
+
+  placeRiver() { this._placeRiver(); }
+
+
   // Builds the heightmap/biomes over several frames so the browser
-  // stays responsive and the loading splash can show real progress.
-  // Yields to the event loop between rows so the UI can paint.
-  async buildAsync(onProgress) {
+  // stays responsive. The center of the map is built first so the
+  // player can start as soon as the region around them is ready.
+  // Yields to the event loop between slices so the UI can paint.
+  async buildAsync(onProgress, { preserveSpawn = false } = {}) {
     const N = this.cells;
-    for (let y = 0; y < N; y++) {
-      for (let x = 0; x < N; x++) this._computeCell(x, y);
-      if ((y & 7) === 7) {
-        onProgress?.((y + 1) / N);
+    const center = Math.floor(N / 2);
+    // center region first (48x48) then the rest
+    const regionRows = [];
+    const h = 24;
+    for (let y = Math.max(0, center - h); y < Math.min(N, center + h); y++) regionRows.push(y);
+    const otherRows = [];
+    for (let y = 0; y < N; y++) if (!regionRows.includes(y)) otherRows.push(y);
+    const rows = [...regionRows, ...otherRows];
+    for (let i = 0; i < rows.length; i++) {
+      const y = rows[i];
+      for (let x = 0; x < N; x++) this._ensureCell(x, y);
+      if ((i & 7) === 7) {
+        onProgress?.((i + 1) / rows.length);
         await nextFrame();
       }
     }
     this._placeRiver();
-    this._placeLandmarks();
+    this._placeLandmarks({ preserveSpawn });
     onProgress?.(1);
   }
 
@@ -63,7 +116,7 @@ export class WorldGen {
   _build() {
     const N = this.cells;
     for (let y = 0; y < N; y++) {
-      for (let x = 0; x < N; x++) this._computeCell(x, y);
+      for (let x = 0; x < N; x++) this._ensureCell(x, y);
     }
     this._placeRiver();
     this._placeLandmarks();
@@ -72,6 +125,7 @@ export class WorldGen {
   _computeCell(x, y) {
     const N = this.cells;
     const idx = y * N + x;
+    if (this._built && this._built[idx]) return;
     const nx = x / N, ny = y / N;
 
     const elev = this.noise.fbm(nx * 6.5, ny * 6.5, 5, 2.1, 0.52);        // -1..1
@@ -104,7 +158,7 @@ export class WorldGen {
     }
   }
 
-  _placeLandmarks() {
+  _placeLandmarks({ preserveSpawn = false } = {}) {
     const rng = mulberry32(hashSeed('landmarks:' + this.seed));
     this.landmarks = [];
     const N = this.cells, cs = this.cellSize;
@@ -112,6 +166,7 @@ export class WorldGen {
       for (let attempt = 0; attempt < 1500; attempt++) {
         const x = 20 + Math.floor(rng() * (N - 40));
         const y = 20 + Math.floor(rng() * (N - 40));
+        this._ensureCell(x, y);
         const idx = y * N + x;
         const h = this.heights[idx], b = this.biomes[idx];
         if (pred(h, b, x, y)) return { x, y };
@@ -137,7 +192,9 @@ export class WorldGen {
     const wf = this._riverMeta(0.35);
     this.landmarks.push({ id: 'waterfall', type: 'waterfall', x: (wf.x + 0.5) * cs, y: (wf.y + 0.5) * cs, name: 'Waterfall', desc: 'Water dropping into a dark ravine.' });
 
-    // Player spawn — central grassland, not water
+    // Player spawn — central grassland, not water (skip when the caller
+    // already placed one, e.g. the lazy path)
+    if (preserveSpawn && this.spawn) return;
     let spawn = null;
     for (let attempt = 0; attempt < 1800; attempt++) {
       const x = 60 + Math.floor(rng() * (N - 120));
@@ -165,6 +222,8 @@ export class WorldGen {
     const cz = Math.max(0, Math.min(N - 2, Math.floor(fz)));
     const tx = Math.max(0, Math.min(1, fx - cx));
     const tz = Math.max(0, Math.min(1, fz - cz));
+    this._ensureCell(cx, cz); this._ensureCell(cx + 1, cz);
+    this._ensureCell(cx, cz + 1); this._ensureCell(cx + 1, cz + 1);
     const h = this.heights;
     const h00 = h[cz * N + cx], h10 = h[cz * N + cx + 1];
     const h01 = h[(cz + 1) * N + cx], h11 = h[(cz + 1) * N + cx + 1];
@@ -175,12 +234,14 @@ export class WorldGen {
     const N = this.cells, cs = this.cellSize;
     const cx = Math.max(0, Math.min(N - 1, Math.floor(x / cs)));
     const cz = Math.max(0, Math.min(N - 1, Math.floor(z / cs)));
+    this._ensureCell(cx, cz);
     return this.biomes[cz * N + cx];
   }
 
   getBiomeIdAtCell(cx, cz) {
     const N = this.cells;
     const cx2 = Math.max(0, Math.min(N - 1, cx)), cz2 = Math.max(0, Math.min(N - 1, cz));
+    this._ensureCell(cx2, cz2);
     return this.biomes[cz2 * N + cx2];
   }
 

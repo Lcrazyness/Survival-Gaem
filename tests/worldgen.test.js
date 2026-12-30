@@ -89,3 +89,23 @@ describe('WorldGen async build', () => {
     expect(wg.spawn).not.toBeNull();
   });
 });
+
+describe('WorldGen lazy mode', () => {
+  it('constructor does not build; getHeight computes on demand', () => {
+    const wg = new WorldGen('lazy-test', { lazy: true });
+    expect(wg.spawn).toBeNull();
+    const h = wg.getHeight(300, 300);
+    expect(Number.isFinite(h)).toBe(true);
+    expect(wg.getBiomeAt(300, 300)).toBeTruthy();
+  });
+
+  it('placeSpawn finds a spawn inside the provisional region', () => {
+    const wg = new WorldGen('lazy-spawn', { lazy: true });
+    const N = wg.cells, C = Math.floor(N / 2);
+    wg._buildRegion(C - 24, C - 24, C + 24, C + 24);
+    wg.placeSpawn(C - 24, C - 24, C + 24, C + 24);
+    expect(wg.spawn).not.toBeNull();
+    expect(wg.spawn.x).toBeGreaterThanOrEqual((C - 24) * wg.cellSize);
+    expect(wg.spawn.x).toBeLessThan((C + 24) * wg.cellSize);
+  });
+});

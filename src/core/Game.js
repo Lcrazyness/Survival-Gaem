@@ -187,101 +187,103 @@ export class Game {
     return this.startWorld(seedStr, slot, { fresh: true });
   }
 
-  // Starts a world quickly by building the height grid in small slices over
-  // several frames, so the browser stays responsive and the splash shows
-  // real progress instead of a frozen tab. The heavy tail (terrain,
-  // vegetation, landmarks, player, NPCs, animals) assembles once the grid is
-  // ready, and terrain/vegetation chunks keep building a few at a time.
+  // Starts the game immediately: the menu hides and the game screen appears
+  // right away. The world builds gradually — the region around the spawn is
+  // prepared on the spot, and the rest of the map is built over frames in the
+  // background while the player can move. No loading screen.
   async startWorld(seed, slot, { fresh = true } = {}) {
-    if (this._loading) return;
+    if (this._loading || this._backgroundBuild) return;
     this._loading = true;
     try {
       this.ui.hideMainMenu();
-      this.ui.showLoading();
+      this.ui.showGame();
       if (this.world || this.terrain) this._disposeWorld();
 
       const world = new WorldGen(seed, { lazy: true });
-      await world.buildAsync((p) => this.ui.setLoadProgress(p));
+      const N = world.cells;
+      const C = Math.floor(N / 2);
+      // Prepare the region around the centre so the player can start now.
+      world._buildRegion(C - 24, C - 24, C + 24, C + 24);
+      world.placeSpawn(C - 24, C - 24, C + 24, C + 24);
 
-      this.ui.setLoadProgress(0.97);
-      this._buildWorldSync(seed, slot, world, { fresh });
-      this.ui.setLoadProgress(1);
-      this.ui.hideLoading();
+      this.settings.camera = this.settings.camera || 'third';
+      this.seed = seed;
+      this.slot = slot;
+
+      this.world = world;
+      this.environment = new Environment(this.scene, this.camera, this.renderer);
+      this.environment.hour = 7 + Math.random() * 2;
+      this.water = new Water(this.scene, this.world, THREE);
+      this.terrain = new Terrain(this.world, this.scene, THREE);
+      this.vegetation = new VegetationSystem(this.scene, this.world, THREE);
+      // Landmarks appear once the map has been built (see below).
+      this.landmarks = null;
+
+      // player
+      this.player = new Player(this.scene, this.world);
+      this.player.setPosition(this.world.spawn.x, this.world.spawn.y);
+      this.cameraRig = new CameraRig(this.camera, this.world, { sensitivity: 0.0028 * this.settings.sensitivity });
+      this.cameraRig.setView(this.settings.camera);
+      this.player.model.group.position.copy(this.player.position);
+
+      // inventory & survival & quests
+      this.inventory = new Inventory();
+      this.survivalStats = new SurvivalStats();
+      this.quests = new QuestTracker();
+      this.combat = new Combat(this.world, this.scene, THREE);
+      this.animals = new AnimalManager(this.scene, this.world, THREE);
+      this.tribes = new TribeManager(this.scene, this.world, THREE);
+      this.buildings = new BuildingManager(this.scene, this.world, THREE);
+
+      this.buildings.onEdit = (piece, type) => this._onBuildingEdit(piece, type);
+
+      // initial inventory
+      this.inventory.addItem('wood', 3);
+      this.inventory.addItem('stone', 2);
+      this.inventory.addItem('branch', 4);
+      this.inventory.addItem('leaf', 4);
+      this.inventory.addItem('fiber', 2);
+
+      // spawn NPCs & animals
+      this.tribes.spawn(this.world.spawn.x, this.world.spawn.y);
+      this.animals.spawnAround(this.player.position, 45, 14);
+      this.animals.onBite = (animal) => {
+        this.survivalStats.takeDamage(animal.def.health, 'attack');
+        this.audio.growl();
+        this.cameraRig.kick(0.6);
+        this.toast(`${animal.def.name} bites you!`, 'bad');
+      };
+      this.animals.onDeath = (animal) => {
+        this.quests.recordKill(animal.type);
+        this.toast(`${animal.def.name} killed!`, 'good');
+      };
+
+      this.selectedHotbar = 0;
+      this.buildMode = false;
+      this.buildPiece = null;
+      this.discoveredCells = new Set();
+      this.discoveredLandmarks = {};
+      this.time = 0;
+      this.gameDay = 1;
+      this.autosaveTimer = 0;
+      this._deathing = false;
+      this._syncArmament();
+      this._saveSettings();
+      if (fresh) this.toast('The beginning of your journey — explore & survive', 'good');
+
+      // Finish building the rest of the map in the background. Landmarks
+      // appear once the map is complete.
+      this._backgroundBuild = world.buildAsync(() => {}, { preserveSpawn: true })
+        .then(() => { if (this.world === world) this.landmarks = new Landmarks(this.scene, world, THREE); })
+        .catch((err) => { console.error('[Survival Gaem] background world build failed:', err); })
+        .finally(() => { this._backgroundBuild = null; });
     } catch (err) {
       console.error('[Survival Gaem] world build failed:', err);
-      this.ui.hideLoading();
       this.ui.showMainMenu();
       this.toast?.('The world didn\'t weave — try again', 'bad');
     } finally {
       this._loading = false;
     }
-  }
-
-  _buildWorldSync(seed, slot, world, { fresh = true } = {}) {
-    this.settings.camera = this.settings.camera || 'third';
-    this.seed = seed;
-    this.slot = slot;
-
-    this.world = world;
-    this.terrain = new Terrain(this.world, this.scene, THREE);
-    this.water = new Water(this.scene, this.world, THREE);
-    this.vegetation = new VegetationSystem(this.scene, this.world, THREE);
-    this.landmarks = new Landmarks(this.scene, this.world, THREE);
-    this.environment = new Environment(this.scene, this.camera, this.renderer);
-    this.environment.hour = 7 + Math.random() * 2;
-
-    // player
-    this.player = new Player(this.scene, this.world);
-    this.player.setPosition(this.world.spawn.x, this.world.spawn.y);
-    this.cameraRig = new CameraRig(this.camera, this.world, { sensitivity: 0.0028 * this.settings.sensitivity });
-    this.cameraRig.setView(this.settings.camera);
-    this.player.model.group.position.copy(this.player.position);
-
-    // inventory & survival & quests
-    this.inventory = new Inventory();
-    this.survivalStats = new SurvivalStats();
-    this.quests = new QuestTracker();
-    this.combat = new Combat(this.world, this.scene, THREE);
-    this.animals = new AnimalManager(this.scene, this.world, THREE);
-    this.tribes = new TribeManager(this.scene, this.world, THREE);
-    this.buildings = new BuildingManager(this.scene, this.world, THREE);
-
-    this.buildings.onEdit = (piece, type) => this._onBuildingEdit(piece, type);
-
-    // initial inventory
-    this.inventory.addItem('wood', 3);
-    this.inventory.addItem('stone', 2);
-    this.inventory.addItem('branch', 4);
-    this.inventory.addItem('leaf', 4);
-    this.inventory.addItem('fiber', 2);
-
-    // spawn NPCs & animals
-    this.tribes.spawn(this.world.spawn.x, this.world.spawn.y);
-    this.animals.spawnAround(this.player.position, 45, 14);
-    this.animals.onBite = (animal) => {
-      this.survivalStats.takeDamage(animal.def.health, 'attack');
-      this.audio.growl();
-      this.cameraRig.kick(0.6);
-      this.toast(`${animal.def.name} bites you!`, 'bad');
-    };
-    this.animals.onDeath = (animal) => {
-      this.quests.recordKill(animal.type);
-      this.toast(`${animal.def.name} killed!`, 'good');
-    };
-
-    this.selectedHotbar = 0;
-    this.buildMode = false;
-    this.buildPiece = null;
-    this.discoveredCells = new Set();
-    this.discoveredLandmarks = {};
-    this.time = 0;
-    this.gameDay = 1;
-    this.autosaveTimer = 0;
-    this.ui.showGame();
-    this._deathing = false;
-    this._syncArmament();
-    this._saveSettings();
-    if (fresh) this.toast('The beginning of your journey — explore & survive', 'good');
   }
 
   _disposeWorld() {
@@ -519,7 +521,7 @@ export class Game {
     const env = this.environment.update(dt, this.player);
     // water anim
     this.water.update(this.time);
-    this.landmarks.update(this.time);
+    if (this.landmarks) this.landmarks.update(this.time);
     // night warning
     if (!this._nightWarned && this.environment.isDay === false && this.environment.hour > 18) {
       this._nightWarned = true;
@@ -823,7 +825,7 @@ export class Game {
     if (node) { this.harvestNode(node); return; }
 
     // 5. landmark chest
-    const chest = this.landmarks.chestsNear(px, pz, 2.6)[0];
+    const chest = this.landmarks ? this.landmarks.chestsNear(px, pz, 2.6)[0] : null;
     if (chest) {
       const loot = this.landmarks.takeChest(chest);
       if (loot) this._grantLoot(loot, 'chest');
