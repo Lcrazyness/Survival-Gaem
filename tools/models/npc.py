@@ -25,12 +25,12 @@ def build_npc(hostile=False, color=None):
         b.ball(np.array([sgn * 0.36, 1.50, 0]), [0.125, 0.110, 0.125], c, n=10, rows=7, axis=np.array([sgn * 0.9, 0.2, 0]))
     # neck + head
     b.tube([np.array([0, 1.62, 0]), np.array([0, 1.76, 0])], [0.105, 0.095], SKIN, n=11)
-    b.ball(np.array([0, 1.88, 0]), [0.225, 0.265, 0.235], SKIN, n=16, rows=9)
-    b.ball(np.array([0, 1.815, 0.05]), [0.145, 0.095, 0.155], SKIN, n=12, rows=6)
+    b.ball(np.array([0, 1.88, 0]), [0.195, 0.235, 0.205], SKIN, n=16, rows=9)
+    b.ball(np.array([0, 1.80, 0.05]), [0.125, 0.085, 0.145], SKIN, n=12, rows=6)
     for sgn in (-1, 1):
-        b.ball(np.array([sgn * 0.215, 1.90, 0.0]), [0.05, 0.075, 0.05], SKIN, n=8, rows=6)
+        b.ball(np.array([sgn * 0.20, 1.885, 0.0]), [0.045, 0.065, 0.045], SKIN, n=8, rows=6)
     # hair cap
-    b.ball(np.array([0, 1.95, -0.02]), [0.235, 0.20, 0.245], HAIR, n=14, rows=7)
+    b.ball(np.array([0, 1.955, -0.03]), [0.195, 0.095, 0.205], HAIR, n=14, rows=7)
     # legs + feet
     for sgn in (-1, 1):
         sx = sgn * 0.175

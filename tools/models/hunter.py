@@ -30,18 +30,18 @@ def build_hunter():
     for sgn in (-1, 1):
         b.ball(np.array([sgn * 0.40, 1.58, 0]), [0.135, 0.115, 0.125], SKIN, n=12, rows=8, axis=np.array([sgn * 0.9, 0.2, 0]))
     # skull + jaw + nose
-    b.ball(np.array([0, 1.78, 0]) + np.array([0, 0.16, 0]), [0.225, 0.265, 0.24], SKIN, n=18, rows=9)
-    b.ball(np.array([0, 1.80, 0.055]), [0.15, 0.10, 0.17], SKIN, n=14, rows=6)
-    b.tube([np.array([0, 1.90, 0.20]), np.array([0, 1.90, 0.30])], [0.045, 0.012], SKIN, n=8)
+    b.ball(np.array([0, 1.78, 0]) + np.array([0, 0.15, 0]), [0.195, 0.225, 0.205], SKIN, n=16, rows=9)
+    b.ball(np.array([0, 1.815, 0.05]), [0.13, 0.085, 0.150], SKIN, n=12, rows=6)
+    b.tube([np.array([0, 1.905, 0.19]), np.array([0, 1.905, 0.28])], [0.040, 0.011], SKIN, n=8)
     # ears + eyes
     for sgn in (-1, 1):
-        b.ball(np.array([sgn * 0.225, 1.86, 0.0]), [0.05, 0.075, 0.05], SKIN, n=8, rows=6)
+        b.ball(np.array([sgn * 0.205, 1.85, 0.0]), [0.048, 0.070, 0.048], SKIN, n=8, rows=6)
         # eyes are drawn dark as part of skull pass below
-    # hair cap (dark crown + nape slab)
-    b.ball(np.array([0, 1.90, -0.02]), [0.245, 0.21, 0.255], HAIR, n=16, rows=7)
+    # hair cap (dark crown slab + nape slab)
+    b.ball(np.array([0, 1.965, -0.03]), [0.185, 0.095, 0.205], HAIR, n=14, rows=7)
     b.tube([np.array([0, 1.78, -0.14]), np.array([0, 1.62, -0.16])], [0.11, 0.13], HAIR, n=10)
     # beard
-    b.tube([np.array([0, 1.72, 0.10]), np.array([0, 1.58, 0.18])], [0.115, 0.045], HAIR, n=10)
+    b.tube([np.array([0, 1.74, 0.10]), np.array([0, 1.61, 0.17])], [0.100, 0.040], HAIR, n=10)
     # arms (shoulder pivot ~1.58, hands to ~0.70)
     for sgn in (-1, 1):
         sx = sgn * 0.40
@@ -61,7 +61,7 @@ def build_hunter():
         b.ball(np.array([sx, 0.085, 0.09]), [0.110, 0.070, 0.19], LEATHER, n=10, rows=6)
     # headband (leather ring around the crown) — a thin lathe band
     b.lathe(np.array([0, 0, 0]), [
-        (0.245, 1.92), (0.262, 1.94), (0.245, 1.96),
+        (0.225, 1.915), (0.242, 1.935), (0.225, 1.955),
     ], LEATHER, n=22, sy=0.90)
     return b.mesh()
 
