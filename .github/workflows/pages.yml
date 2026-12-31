@@ -26,10 +26,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
       - name: Generate shared player, wildlife, and environment models
         run: |
-          blender --background --python tools/blender/generate_models.py
-          blender --background --python tools/blender/generate_wildlife.py
-          blender --background --python tools/blender/generate_environment.py
-          blender --background --python tools/blender/rig_uploaded_character.py
+          blender --background --python-exit-code 1 --python tools/blender/generate_models.py
+          blender --background --python-exit-code 1 --python tools/blender/generate_wildlife.py
+          blender --background --python-exit-code 1 --python tools/blender/generate_environment.py
+          blender --background --python-exit-code 1 --python tools/blender/rig_uploaded_character.py
       - name: Validate browser and realtime JavaScript
         run: |
           node --check src/main.js

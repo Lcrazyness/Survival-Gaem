@@ -87,7 +87,7 @@ for i in range(9):
     angle=i/9*math.tau;start=Vector((math.cos(angle)*.22,math.sin(angle)*.22,.12))
     end=Vector((math.cos(angle)*random.uniform(.7,1.1),math.sin(angle)*random.uniform(.7,1.1),random.uniform(.5,.9)))
     delta=end-start;midpoint=(end+start)*.5
-    bpy.ops.mesh.primitive_cone_add(vertices=5,radius1=.075,radius2=.008,depth=delta.length(),location=midpoint)
+    bpy.ops.mesh.primitive_cone_add(vertices=5,radius1=.075,radius2=.008,depth=delta.length,location=midpoint)
     blade=bpy.context.object;blade.name="Fern blade";blade.data.materials.append(fern_light if i%2 else fern_dark)
     blade.rotation_euler=delta.to_track_quat("Z","Y").to_euler();blade.parent=ferns
 
