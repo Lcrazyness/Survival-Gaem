@@ -24,11 +24,16 @@ jobs:
           node-version: 22
       - name: Install Blender
         run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
-      - name: Generate rigged prehistoric character models
-        run: blender --background --python tools/blender/generate_models.py
+      - name: Generate shared player and wildlife models
+        run: |
+          blender --background --python tools/blender/generate_models.py
+          blender --background --python tools/blender/generate_wildlife.py
+          blender --background --python tools/blender/rig_uploaded_character.py
       - name: Install JavaScript dependencies
         run: npm install
       - name: Build browser game
+        env:
+          VITE_GAME_SERVER_URL: ${{ vars.GAME_SERVER_URL }}
         run: npm run build
       - uses: actions/configure-pages@v5
       - name: Upload GitHub Pages artifact

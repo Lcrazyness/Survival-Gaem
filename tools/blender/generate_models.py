@@ -290,8 +290,6 @@ def primitive_boar_cube(name, location, dimensions, mat):
     bpy.ops.object.modifier_apply(modifier=mod.name)
     return obj
 
+# One shared player model; the other human characters are real connected players.
 build_caveman("survivor.glb",((.48,.29,.18),(.29,.19,.11),(.055,.035,.025)),"shaggy",0,True)
-build_caveman("mara.glb",((.66,.43,.29),(.34,.21,.14),(.08,.045,.025)),"braids",1,False)
-build_caveman("bruk.glb",((.39,.25,.15),(.21,.25,.16),(.045,.028,.018)),"long",2,True)
-build_caveman("oru.glb",((.57,.36,.23),(.43,.31,.18),(.09,.06,.035)),"topknot",3,True)
 build_boar()

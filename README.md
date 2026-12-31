@@ -1,22 +1,44 @@
 # Survival Gaem — The First Age
 
-A browser-based 3D prehistoric survival game built with Three.js and Blender. Its original art direction combines misty woodland, mossy stone, weathered hide, timber, flint, campfire light, and softly rounded block-rigged cavemen.
+A browser-based 3D prehistoric survival game built with Three.js/WebGL and Blender-generated GLB assets. Its art direction is stylized prehistoric realism: a misty valley, wooded ridges, mossy stone, weathered hide, timber, flint, and a shared articulated block-caveman silhouette.
 
-## Character direction
+## Human characters: players, not native NPCs
 
-Every human character follows the supplied design reference: a block-shaped head and torso, connected arms and legs, visible shoulder, elbow, wrist, hip, knee, and ankle joints, and softly rounded corners. Clothing is layered over the body rather than replacing it: hide tunics, rounded shoulder mantles, belts, pouches, arm wraps, leg wraps, sandals, bone ornaments, and different prehistoric hairstyles.
+The three named human villagers (Mara, Bruk, and Oru) have been removed. The valley is designed to be populated by real online players. The game no longer spawns human native/tribe NPCs.
 
-- `src/characters.js` creates the shared in-browser character rig and procedural idle/walk/run poses.
-- `tools/blender/generate_models.py` creates rigged GLB caveman variants and a browser-ready boar using Blender.
-- The player, three named villagers, and wild boars load the generated browser models. Procedural fallback rigs keep the people visible if a model file fails to load.
-- Character variants share proportions and rig structure while changing hair, clothing, skin, and accessories.
+Every player character uses the same block-proportioned direction: a block-shaped head and torso, connected arms and legs, softened shoulders, and hide clothing layered over the body. The Blender pipeline exports a shared skeleton with root, spine, neck, head, shoulders, elbows, wrists, hips, knees, and ankles, plus Idle, Walk, and Run clips.
+
+### Supplying your own character model
+
+The uploaded example GLB was inspected as a single textured mesh with no skeleton and no animation clips. To use that model as the player, add it to the repository at:
+
+`assets/models/player-source.glb`
+
+Then the GitHub Actions Blender pipeline will import and preserve its model/materials, normalize its height, create the shared humanoid skeleton, generate blended vertex weights for the body and clothing mesh, and export a rigged `public/models/survivor.glb` with Idle, Walk, and Run clips.
+
+This means a model can be supplied as a visual design without arriving pre-rigged. Clothing should ideally be separate mesh parts or included in the same skinned mesh so it follows the same joints.
+
+## Online multiplayer
+
+The web client uses WebSocket guest sessions. Connected people are rendered as remote player characters with interpolated movement and nameplates. There are no fake human bots.
+
+GitHub Pages is a static host and cannot run a WebSocket server. The repository includes a small Node.js realtime server under `server/` and a Render blueprint in `render.yaml`.
+
+### Deploy the realtime server
+
+1. Create a new Render service from this repository using the included `render.yaml` blueprint (or select a Node web service with root directory `server`).
+2. The server health endpoint is `/health`. The WebSocket endpoint is `/play`.
+3. Copy the deployed service URL, for example `https://your-service.onrender.com`.
+4. In GitHub, open **Settings → Secrets and variables → Actions → Variables**, create a repository variable named `GAME_SERVER_URL`, and set it to that HTTPS service URL.
+5. Run the Pages workflow again. The browser build converts the HTTPS URL to WSS automatically.
+
+Local development: open one terminal, run `cd server`, `npm install`, then `npm run dev`. In another terminal, set `VITE_GAME_SERVER_URL=ws://localhost:8787` and run `npm run dev` from the project root.
+
+The server currently handles guest identity, room presence, player transforms, reconnects, and a 24-player room cap. It is a networking foundation, not yet a complete authoritative multiplayer backend: accounts, moderation, server-side combat/inventory simulation, shared world state, cloud saves, and persistent progression still need to be implemented. Until `GAME_SERVER_URL` is configured and the server is deployed, the game remains playable locally and displays **SERVER NOT SET**.
 
 ## Run locally
 
-```bash
-npm install
-npm run dev
-```
+`npm install` then `npm run dev`.
 
 ## Controls
 
@@ -24,7 +46,7 @@ npm run dev
 - Shift: sprint
 - Mouse: look around after clicking the world
 - P: toggle first-person and third-person camera
-- E: gather, speak to villagers, enter/exit the cave, harvest a garden, tame a deer with two berries, or store materials at the rack
+- E: gather, enter/exit the cave, harvest a garden, tame a deer, or store materials at the rack
 - G: take materials from the storage rack
 - Click: attack nearby wildlife
 - C: crafting
@@ -34,17 +56,14 @@ npm run dev
 - Tab: toggle backpack
 - Esc: close a menu
 
-## Current playable systems
+## World and survival systems
 
-- Procedurally generated wooded valley with hills, river, rocks, camp, gathered resources, and an explorable underground cave chamber with stone deposits.
-- Player and three named villagers using the same jointed caveman design, with different hair, hide clothing, rounded shoulder mantles, and accessories.
-- Blender-generated GLB character variants and boar model, plus procedural fallback models and animation.
-- Health, hunger, thirst, stamina, a day/night cycle, occasional rainstorms, boar aggression, deer fleeing and taming, hunting, and meat/hide drops.
-- Craftable stone axe and spear with different combat damage, plus layered hide shoulder armor that reduces boar damage.
-- Buildable hide lean-to, campfire, storage rack, and wild berry garden that matures after the next in-game dawn.
-- Storage deposit/withdraw interactions, villager conversations, backpack UI, a guided early survival objective, saved structures, player position, and periodic local autosaves.
-- Vite production build and GitHub Pages deployment through GitHub Actions.
+- Procedural valley terrain with hill forms, forest canopy, river, rocky ridgelines, grass cover, fern clusters, shrubs, fallen timber, trails, camp, resource nodes, and an explorable cave chamber.
+- Blender-generated player, boar, and deer GLB assets; the player asset is rigged and includes locomotion clips.
+- Health, hunger, thirst, stamina, day/night, occasional rain, boar aggression, deer fleeing and taming, hunting, and meat/hide drops.
+- Craftable stone axe and spear, hide shoulder armor, buildable lean-to, campfire, storage rack, and berry garden.
+- Local browser saves remain for the survival foundation; shared online saves are not yet enabled.
 
-## Development status
+## Current milestone
 
-This is a playable survival foundation, not the complete long-term game yet. Larger systems still needing dedicated implementation include full tribe/civilization progression, deeper farming and crafting chains, more tameable animals and mounts, more wildlife, quests with branching outcomes, larger cave networks, advanced weather effects, and multiplayer.
+This update removes human native NPCs, refreshes valley scenery and wildlife assets, adds remote player presence/movement through WebSockets, and provides a Blender auto-rig path for supplied character meshes. The online server must still be deployed and configured; deeper multiplayer synchronization and the wider civilization systems remain future work.
