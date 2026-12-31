@@ -239,7 +239,9 @@ def build_caveman(filename, palette, hairstyle="shaggy", outfit=0, beard=True):
     except TypeError:
         bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_animations=True,
                                   export_skins=True, use_selection=False)
-    print("Generated rigged caveman:", out)
+    if not os.path.isfile(out) or os.path.getsize(out) < 1024:
+        raise RuntimeError("GLB export failed or produced an empty file: " + out)
+    print("Generated rigged caveman:", out, os.path.getsize(out), "bytes")
 
 def build_boar():
     clean_scene()
@@ -275,7 +277,9 @@ def build_boar():
     out=os.path.join(OUT,"boar.glb")
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.gltf(filepath=out,export_format='GLB',use_selection=False)
-    print("Generated browser-ready boar:",out)
+    if not os.path.isfile(out) or os.path.getsize(out) < 1024:
+        raise RuntimeError("Boar GLB export failed or produced an empty file: " + out)
+    print("Generated browser-ready boar:",out,os.path.getsize(out),"bytes")
 
 def primitive_boar_cube(name, location, dimensions, mat):
     bpy.ops.mesh.primitive_cube_add(size=1,location=location)
