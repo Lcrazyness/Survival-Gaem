@@ -1,6 +1,6 @@
 export function addPrehistoricWorldDetails(THREE, scene, rand) {
   const heightAt = (x, z) =>
-    Math.sin(x * .025) * 1.9 + Math.cos(z * .031) * 1.6 + Math.sin((x + z) * .012) * 2.8;
+    Math.sin(x * .025) * 1.9 + Math.cos(z * .031) * 1.6 + Math.sin((x + z) * .012) * 2.8 - 1.6;
   const dummy = new THREE.Object3D();
 
   const grassGeometry = new THREE.ConeGeometry(.065, .42, 5);
@@ -76,27 +76,6 @@ export function addPrehistoricWorldDetails(THREE, scene, rand) {
   shrubs.receiveShadow = true;
   scene.add(shrubs);
 
-  const ridgeGeometry = new THREE.DodecahedronGeometry(1, 1);
-  const ridgeMaterials = [
-    new THREE.MeshStandardMaterial({ color: 0x68675c, roughness: 1 }),
-    new THREE.MeshStandardMaterial({ color: 0x777568, roughness: 1 }),
-    new THREE.MeshStandardMaterial({ color: 0x4f5946, roughness: 1 })
-  ];
-  const ridges = new THREE.Group();
-  for (let i = 0; i < 42; i++) {
-    const angle = i / 42 * Math.PI * 2;
-    const radius = 211 + rand() * 17;
-    const rock = new THREE.Mesh(ridgeGeometry, ridgeMaterials[i % ridgeMaterials.length]);
-    const height = 5 + rand() * 13;
-    rock.position.set(Math.cos(angle) * radius, height * .34, Math.sin(angle) * radius);
-    rock.scale.set(4 + rand() * 8, height, 5 + rand() * 9);
-    rock.rotation.set(rand() * .3, rand() * Math.PI, rand() * .25);
-    rock.castShadow = true;
-    rock.receiveShadow = true;
-    ridges.add(rock);
-  }
-  scene.add(ridges);
-
   const pathMaterial = new THREE.MeshStandardMaterial({ color: 0x75664a, roughness: 1, transparent: true, opacity: .72, depthWrite: false });
   for (let i = 0; i < 18; i++) {
     const t = i / 17;
@@ -124,5 +103,95 @@ export function addPrehistoricWorldDetails(THREE, scene, rand) {
     log.castShadow = true;
     log.receiveShadow = true;
     scene.add(log);
+  }
+}
+
+
+export function populatePrehistoricWorldModels(THREE, scene, assetScene, rand) {
+  const templates = {};
+  const names = ["Pine_Tall", "Pine_Medium", "Pine_Small", "Mountain_Snow",
+    "Mountain_Rocky", "Boulder_Cluster", "Cloud_Cluster", "Fern_Cluster"];
+  for (const name of names) {
+    const object = assetScene.getObjectByName(name);
+    if (object) templates[name] = object;
+  }
+  const heightAt = (x, z) =>
+    Math.sin(x * .025) * 1.9 + Math.cos(z * .031) * 1.6 + Math.sin((x + z) * .012) * 2.8 - 1.6;
+  function place(name, x, z, scale, yaw = 0) {
+    const source = templates[name];
+    if (!source) return false;
+    const clone = source.clone(true);
+    clone.position.set(x, heightAt(x, z), z);
+    clone.rotation.y = yaw;
+    clone.scale.setScalar(scale);
+    clone.traverse(object => {
+      if (object.isMesh) {
+        object.castShadow = name.startsWith("Pine") || name.startsWith("Boulder") || name.startsWith("Mountain");
+        object.receiveShadow = true;
+      }
+    });
+    scene.add(clone);
+    return true;
+  }
+
+  // Two layers of angular snow-capped mountain meshes create a distant alpine skyline.
+  for (let i = 0; i < 19; i++) {
+    const angle = (i / 19) * Math.PI * 2 + (rand() - .5) * .12;
+    const radius = 205 + rand() * 25;
+    const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
+    place(rand() > .27 ? "Mountain_Snow" : "Mountain_Rocky",
+      x, z, .78 + rand() * .8, rand() * Math.PI * 2);
+  }
+  for (let i = 0; i < 11; i++) {
+    const angle = (i / 11) * Math.PI * 2 + .19;
+    const radius = 235 + rand() * 19;
+    place("Mountain_Snow", Math.cos(angle) * radius, Math.sin(angle) * radius,
+      .52 + rand() * .44, rand() * Math.PI * 2);
+  }
+
+  // A dense conifer forest surrounds an open basin at the starting camp.
+  const treeTypes = ["Pine_Tall", "Pine_Medium", "Pine_Small"];
+  for (let i = 0; i < 245; i++) {
+    const angle = rand() * Math.PI * 2, radius = 32 + rand() * 158;
+    const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
+    if (Math.hypot(x - 4, z - 5) < 24 || (Math.abs(x - 42) < 10 && Math.abs(z) < 150)) continue;
+    const type = treeTypes[Math.floor(rand() * treeTypes.length)];
+    const scale = type === "Pine_Tall" ? .82 + rand() * .72 :
+      type === "Pine_Medium" ? .75 + rand() * .72 : .8 + rand() * .65;
+    place(type, x, z, scale, rand() * Math.PI * 2);
+  }
+
+  // Larger foreground pines frame the river valley and establish scale.
+  for (const p of [
+    [-26, 18, 2.2], [28, 29, 2.0], [-35, -18, 1.8], [58, -25, 2.05],
+    [-64, 43, 1.65], [78, 60, 1.75], [-88, -52, 1.45], [92, -70, 1.55]
+  ]) place("Pine_Tall", p[0], p[1], p[2], rand() * Math.PI * 2);
+
+  // Angular rock outcrops define slopes and riverbanks.
+  for (let i = 0; i < 48; i++) {
+    const angle = rand() * Math.PI * 2, radius = 28 + rand() * 164;
+    const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
+    if (Math.hypot(x - 4, z - 5) < 19) continue;
+    place("Boulder_Cluster", x, z, .5 + rand() * 1.5, rand() * Math.PI * 2);
+  }
+
+  // Clouds are sculpted low-poly 3D clusters, never flat background cards.
+  for (let i = 0; i < 17; i++) {
+    const angle = rand() * Math.PI * 2, radius = 90 + rand() * 145;
+    const source = templates.Cloud_Cluster;
+    if (!source) break;
+    const cloud = source.clone(true);
+    cloud.position.set(Math.cos(angle) * radius, 72 + rand() * 43, Math.sin(angle) * radius);
+    cloud.rotation.y = rand() * Math.PI * 2;
+    cloud.scale.setScalar(1.6 + rand() * 2.2);
+    scene.add(cloud);
+  }
+
+  // Fern models cluster around the river and beneath the tree canopy.
+  for (let i = 0; i < 85; i++) {
+    const angle = rand() * Math.PI * 2, radius = 14 + rand() * 132;
+    const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
+    if (Math.hypot(x - 4, z - 5) < 12) continue;
+    place("Fern_Cluster", x, z, .7 + rand() * .8, rand() * Math.PI * 2);
   }
 }

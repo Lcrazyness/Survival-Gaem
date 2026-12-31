@@ -67,3 +67,8 @@ The server currently handles guest identity, room presence, player transforms, r
 ## Current milestone
 
 This update removes human native NPCs, refreshes valley scenery and wildlife assets, adds remote player presence/movement through WebSockets, and provides a Blender auto-rig path for supplied character meshes. The online server must still be deployed and configured; deeper multiplayer synchronization and the wider civilization systems remain future work.
+
+
+## Environment art direction
+
+The valley follows the supplied low-poly landscape reference: layered pine silhouettes, angular rock facets, snow-capped mountain peaks, sculpted 3D clouds, a winding river ribbon, and rich green ground cover. The Blender build produces reusable environment meshes in `public/models/environment.glb`; Three.js clones these models throughout the world with shared geometry and materials.
