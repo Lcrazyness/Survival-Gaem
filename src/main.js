@@ -24,8 +24,29 @@ function rock(x,z,s=1){const m=new THREE.Mesh(new THREE.DodecahedronGeometry(s,1
 for(let i=0;i<85;i++){let a=rand()*Math.PI*2,r=12+rand()*190;rock(Math.cos(a)*r,Math.sin(a)*r,.5+rand()*1.8);}
 const river=new THREE.Mesh(new THREE.PlaneGeometry(20,500),mats.water);river.rotation.y=.35;river.position.set(42,.1,0);river.receiveShadow=true;scene.add(river);
 const resourceGroup=new THREE.Group();scene.add(resourceGroup);const resources=[];
-function resource(type,x,z){const g=new THREE.Group();g.position.set(x,0,z);let mesh;if(type==='wood'){mesh=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,2.2,7),mats.bark);mesh.rotation.z=Math.PI/2;mesh.position.y=.3;}else if(type==='stone'){mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(.65,1),mats.rock);mesh.position.y=.5;}else{mesh=new THREE.Mesh(new THREE.IcosahedronGeometry(.48,1),new THREE.MeshStandardMaterial({color:0x9c3430}));mesh.position.y=.7;}mesh.castShadow=true;g.add(mesh);resourceGroup.add(g);resources.push({type,mesh,g,taken:false});}
+function resource(type,x,z,y=0){const g=new THREE.Group();g.position.set(x,y,z);let mesh;if(type==='wood'){mesh=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,2.2,7),mats.bark);mesh.rotation.z=Math.PI/2;mesh.position.y=.3;}else if(type==='stone'){mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(.65,1),mats.rock);mesh.position.y=.5;}else{mesh=new THREE.Mesh(new THREE.IcosahedronGeometry(.48,1),new THREE.MeshStandardMaterial({color:0x9c3430}));mesh.position.y=.7;}mesh.castShadow=true;g.add(mesh);resourceGroup.add(g);resources.push({type,mesh,g,taken:false});}
 for(let i=0;i<42;i++){let a=rand()*6.28,r=9+rand()*110;resource(['wood','stone','berry'][i%3],Math.cos(a)*r,Math.sin(a)*r);}
+const caveEntrance={x:-52,z:-42},caveExit={x:-52,y:-14,z:-47};
+const caveMouth=new THREE.Group();caveMouth.position.set(caveEntrance.x,0,caveEntrance.z);scene.add(caveMouth);
+const caveRockMat=new THREE.MeshStandardMaterial({color:0x49483f,roughness:1});
+for(const side of [-1,1]){
+ const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(3.2,1),caveRockMat);
+ rock.position.set(side*3.2,2.1,0);rock.scale.set(1.1,1.35,.9);rock.rotation.z=side*.18;rock.castShadow=true;caveMouth.add(rock);
+}
+const lintel=new THREE.Mesh(new THREE.DodecahedronGeometry(3.25,1),caveRockMat);
+lintel.position.set(0,4.6,0);lintel.scale.set(1.55,.72,.9);lintel.rotation.z=.08;lintel.castShadow=true;caveMouth.add(lintel);
+const caveDark=new THREE.Mesh(new THREE.CircleGeometry(2.7,28),new THREE.MeshStandardMaterial({color:0x080b0a,roughness:1}));
+caveDark.position.set(0,2.15,.18);caveDark.scale.set(1,1.3,1);caveMouth.add(caveDark);
+const caveInterior=new THREE.Group();caveInterior.position.set(-52,-14,-66);scene.add(caveInterior);
+const caveShell=new THREE.Mesh(new THREE.SphereGeometry(1,32,24,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0x514a3e,roughness:1,side:THREE.BackSide}));
+caveShell.scale.set(18,10,22);caveShell.position.y=.1;caveInterior.add(caveShell);
+const caveFloor=new THREE.Mesh(new THREE.PlaneGeometry(35,43),new THREE.MeshStandardMaterial({color:0x39362f,roughness:1}));
+caveFloor.rotation.x=-Math.PI/2;caveFloor.position.y=.02;caveFloor.receiveShadow=true;caveInterior.add(caveFloor);
+for(let i=0;i<15;i++){const boulder=new THREE.Mesh(new THREE.DodecahedronGeometry(.8+rand()*1.2,1),caveRockMat);boulder.position.set((rand()-.5)*29,.45,(rand()-.5)*34);boulder.scale.set(1,.65,1.2);boulder.castShadow=true;caveInterior.add(boulder);}
+const caveLamp=new THREE.PointLight(0xffb66b,1.65,25);caveLamp.position.set(-4,3,-2);caveInterior.add(caveLamp);
+const crystalMat=new THREE.MeshStandardMaterial({color:0x638b83,emissive:0x173b38,emissiveIntensity:.55,roughness:.45});
+for(let i=0;i<5;i++){const crystal=new THREE.Mesh(new THREE.ConeGeometry(.25,.95+rand()*.7,6),crystalMat);crystal.position.set((rand()-.5)*23,.65,(rand()-.5)*28);crystal.rotation.z=(rand()-.5)*.35;crystal.castShadow=true;caveInterior.add(crystal);}
+resource('stone',-60,-71,-14);resource('stone',-43,-77,-14);resource('stone',-64,-59,-14);
 const camp=new THREE.Group();camp.position.set(4,0,5);scene.add(camp);
 const firepit=new THREE.Mesh(new THREE.CircleGeometry(1.25,24),new THREE.MeshStandardMaterial({color:0x29221b}));firepit.rotation.x=-Math.PI/2;firepit.position.y=.08;camp.add(firepit);
 for(let i=0;i<9;i++){let a=i/9*Math.PI*2;let log=new THREE.Mesh(new THREE.CylinderGeometry(.12,.15,1.5,6),mats.wood);log.rotation.z=Math.PI/2;log.rotation.y=a;log.position.set(Math.cos(a)*.6,.25,Math.sin(a)*.6);camp.add(log);}
@@ -68,7 +89,7 @@ const ui=document.createElement('div');ui.className='hud';ui.innerHTML=`
 <div class="right-panel"><div class="panel-title">BACKPACK <span id="weight">0 / 40</span></div><div class="inventory-grid" id="inventory"></div><div class="panel-title">FIELD NOTES</div><p id="fieldnotes">Gather materials, craft tools, build shelter, and survive the wild.</p><button class="action" id="craft">CRAFTING <kbd>C</kbd></button><button class="action" id="build">BUILD CAMP <kbd>B</kbd></button><button class="action" id="eat">EAT FOOD <kbd>F</kbd></button><button class="action" id="drink">DRINK WATER <kbd>R</kbd></button></div>
 <div class="center-reticle"><span></span></div><div class="prompt" id="prompt">CLICK TO ENTER THE WILDERNESS</div><div class="toast" id="toast"></div>
 <div class="modal hidden" id="modal"><div class="modal-card"><button class="close" id="close">×</button><div class="eyebrow">SURVIVOR'S KNOWLEDGE</div><h2 id="modal-title">Crafting</h2><p id="modal-desc">Use gathered materials to make useful things.</p><div id="modal-options"></div></div></div>
-<div class="crosshair-note">WASD MOVE <span>·</span> SHIFT SPRINT <span>·</span> E GATHER <span>·</span> CLICK ATTACK <span>·</span> TAB INVENTORY</div>`;
+<div class="crosshair-note">WASD MOVE <span>·</span> SHIFT SPRINT <span>·</span> P VIEW <span>·</span> E INTERACT <span>·</span> CLICK ATTACK <span>·</span> TAB INVENTORY</div>`;
 $('#game').appendChild(ui);
 const toast=$('#toast');let toastTimer;function notify(t){toast.textContent=t;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),2200);}
 
@@ -82,7 +103,24 @@ function makeStructurePole(parent,name,a,b,r,mat){
  const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.82,r,delta.length(),8),mat);
  m.name=name;m.position.copy(start.add(end).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
 }
-function buildStructure(type,x,z,save=true){
+function renderGarden(plot){
+ plot.plants.clear();
+ const mature=state.day>=plot.readyDay;
+ for(let i=0;i<6;i++){
+   const x=-.78+(i%3)*.78,z=-.55+Math.floor(i/3)*.83;
+   makeStructurePole(plot.plants,'Berry stem',[x, .12,z],[x,.63,z],.035,new THREE.MeshStandardMaterial({color:0x53683a,roughness:1}));
+   for(const side of [-1,1]){
+     const leaf=new THREE.Mesh(new THREE.SphereGeometry(.19,10,8),new THREE.MeshStandardMaterial({color:0x526f3b,roughness:1}));
+     leaf.position.set(x+side*.15,.42,z-.04);leaf.scale.set(1,.35,.62);leaf.rotation.z=side*.45;plot.plants.add(leaf);
+   }
+   if(mature)for(let b=0;b<4;b++){
+     const berry=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),new THREE.MeshStandardMaterial({color:b%2?0x913c39:0x743036,roughness:.7}));
+     berry.position.set(x+Math.cos(b*1.57)*.18,.6+(b%2)*.12,z+Math.sin(b*1.57)*.15);plot.plants.add(berry);
+   }
+ }
+ plot.lastVisualDay=state.day;
+}
+function buildStructure(type,x,z,save=true,readyDay=null){
  const group=new THREE.Group();group.name='Built '+type;group.position.set(x,0,z);
  const rope=new THREE.MeshStandardMaterial({color:0x453327,roughness:1});
  const hideMat=new THREE.MeshStandardMaterial({color:type==='shelter'?0x5c4934:0x6a5236,roughness:1});
@@ -118,6 +156,18 @@ function buildStructure(type,x,z,save=true){
    }
    makeStructurePole(group,'Rack top beam',[-.92,2.08,0],[.92,2.08,0],.06,mats.wood);
    makeStructureBox(group,'Rack hanging strap',[.08,.52,.045],[.56,1.54,-.1],rope);
+ }else if(type==='garden'){
+   const soil=new THREE.MeshStandardMaterial({color:0x4b3525,roughness:1});
+   makeStructureBox(group,'Berry garden soil bed',[2.8,.2,2.35],[0,.12,0],soil);
+   for(let row=0;row<2;row++)for(let i=0;i<3;i++){
+     const mound=new THREE.Mesh(new THREE.SphereGeometry(.48,12,8),soil);
+     mound.scale.set(1.15,.25,.65);mound.position.set(-.76+i*.76,.25,-.55+row*.95);mound.castShadow=true;group.add(mound);
+   }
+   const plants=new THREE.Group();plants.name='Growing wild berries';group.add(plants);
+   const plot={type,group,x,z,readyDay:Number.isFinite(readyDay)?readyDay:state.day+1,plants};
+   scene.add(group);placedStructures.push(plot);renderGarden(plot);
+   if(save)state.structures.push({type,x,z,readyDay:plot.readyDay});
+   return group;
  }else if(type==='fire'){
    const base=new THREE.Mesh(new THREE.CircleGeometry(1.05,20),new THREE.MeshStandardMaterial({color:0x29221b,roughness:1}));
    base.rotation.x=-Math.PI/2;base.position.y=.06;base.receiveShadow=true;group.add(base);
@@ -140,8 +190,17 @@ function buildStructure(type,x,z,save=true){
  if(save)state.structures.push({type,x,z});
  return group;
 }
-for(const built of state.structures)if(built&&['shelter','rack','fire'].includes(built.type)&&Number.isFinite(built.x)&&Number.isFinite(built.z))buildStructure(built.type,built.x,built.z,false);
+for(const built of state.structures)if(built&&['shelter','rack','fire','garden'].includes(built.type)&&Number.isFinite(built.x)&&Number.isFinite(built.z))buildStructure(built.type,built.x,built.z,false,built.readyDay);
 function nearbyRack(){return placedStructures.find(s=>s.type==='rack'&&s.group.position.distanceTo(player.position)<4.5);}
+function nearbyGarden(){return placedStructures.find(s=>s.type==='garden'&&s.group.position.distanceTo(player.position)<4.5);}
+function enterCave(){player.position.set(-52,-14,-47);notify('You entered the old stone cave. Search its walls for flint.');saveGame();}
+function exitCave(){player.position.set(caveEntrance.x,0,caveEntrance.z+5);notify('You climbed back into the valley.');saveGame();}
+function interactCave(){const inside=player.position.y < -5;const d=Math.hypot(player.position.x-(inside?caveExit.x:caveEntrance.x),player.position.z-(inside?caveExit.z:caveEntrance.z));if(d>5)return false;if(inside)exitCave();else enterCave();return true;}
+function harvestGarden(){
+ const plot=nearbyGarden();if(!plot)return false;
+ if(state.day<plot.readyDay){notify('The berry plants are still growing. Come back after the next dawn.');return true;}
+ state.berries+=5;plot.readyDay=state.day+1;renderGarden(plot);notify('Harvested five handfuls of wild berries. New fruit will grow by tomorrow.');updateUI();saveGame();return true;
+}
 function depositMaterials(){
  const rack=nearbyRack();if(!rack){notify('Build a storage rack first.');return;}
  let moved=0;for(const key of storageKeys){const amount=state[key]||0;state.storage[key]=(state.storage[key]||0)+amount;state[key]=0;moved+=amount;}
@@ -156,12 +215,12 @@ function withdrawMaterials(){
  updateUI();saveGame();
 }
 function saveGame(){
- try{localStorage.setItem('survival-gaem-save',JSON.stringify({...state,position:{x:player.position.x,z:player.position.z}}));}catch{}
+ try{localStorage.setItem('survival-gaem-save',JSON.stringify({...state,position:{x:player.position.x,y:player.position.y,z:player.position.z}}));}catch{}
 }
 
 function updateUI(){for(let k of ['health','hunger','thirst','stamina']){$('#'+k+'bar').style.width=state[k]+'%';$('#'+k+'num').textContent=Math.round(state[k]);}$('#day').textContent=String(state.day).padStart(2,'0');let h=Math.floor(state.clock),m=Math.floor((state.clock-h)*60);$('#time').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');$('#inventory').innerHTML=[['🪵','Wood',state.wood],['🪨','Stone',state.stone],['🫐','Berries',state.berries],['🥩','Meat',state.meat||0],['🦴','Hide',state.hide||0]].map(v=>'<div class="inv-item"><span>'+v[0]+'</span><b>'+v[1]+'</b><strong>'+v[2]+'</strong></div>').join('');$('#weight').textContent=(state.wood+state.stone+state.berries+(state.meat||0)+(state.hide||0))+' / 40';$('#fieldnotes').textContent=nearbyRack()?'Camp storage: E deposits all materials · G takes items.':'Build a storage rack to keep materials at camp. Press E nearby to store, G to withdraw.';}
-function openModal(type){menuOpen=true;document.exitPointerLock?.();$('#modal').classList.remove('hidden');$('#modal-title').textContent=type==='craft'?'Crafting':type==='build'?'Build a shelter':'Survival paused';$('#modal-desc').textContent=type==='build'?'Choose a structure to place near your camp.':'Turn gathered materials into the tools that keep you alive.';let options=type==='craft'?[['Stone axe','3 wood · 2 stone','axe'],['Spear','2 wood · 1 stone','spear'],['Campfire','5 wood · 3 stone','fire']]:type==='build'?[['Lean-to shelter','8 wood · 4 stone','shelter'],['Storage rack','5 wood · 2 stone','rack']]:[['Resume','Return to the valley','resume'],['Save game','Save locally in this browser','save']];$('#modal-options').innerHTML=options.map(o=>'<button class="recipe" data-id="'+o[2]+'"><b>'+o[0]+'</b><small>'+o[1]+'</small><span>MAKE →</span></button>').join('');$('#modal-options').querySelectorAll('button').forEach(b=>b.onclick=()=>craft(b.dataset.id));}
-function craft(id){let costs={axe:[3,2],spear:[2,1],fire:[5,3],shelter:[8,4],rack:[5,2]};if(id==='resume'){closeModal();return;}if(id==='save'){saveGame();notify('Your journey has been saved.');closeModal();return;}let c=costs[id];if(!c)return;if(state.wood<c[0]||state.stone<c[1]){notify('Not enough materials yet.');return;}if((id==='rack'||id==='shelter'||id==='fire')&&state.structures.filter(s=>s.type===id).length>=3){notify('You have built enough of those at this camp.');return;}state.wood-=c[0];state.stone-=c[1];if(id==='axe'||id==='spear'){state.tools[id]=true;equipTool(id);notify(id==='axe'?'Stone axe crafted and equipped.':'Flint-tipped spear crafted and equipped.');}else{const x=player.position.x-Math.sin(yaw)*5,z=player.position.z-Math.cos(yaw)*5;buildStructure(id,x,z,true);notify(id==='shelter'?'A hide lean-to has been built.':id==='rack'?'A storage rack is ready beside camp.':'A new campfire is burning.');}updateUI();saveGame();closeModal();}
+function openModal(type){menuOpen=true;document.exitPointerLock?.();$('#modal').classList.remove('hidden');$('#modal-title').textContent=type==='craft'?'Crafting':type==='build'?'Build a shelter':'Survival paused';$('#modal-desc').textContent=type==='build'?'Choose a structure to place near your camp.':'Turn gathered materials into the tools that keep you alive.';let options=type==='craft'?[['Stone axe','3 wood · 2 stone','axe'],['Spear','2 wood · 1 stone','spear'],['Campfire','5 wood · 3 stone','fire']]:type==='build'?[['Lean-to shelter','8 wood · 4 stone','shelter'],['Storage rack','5 wood · 2 stone','rack'],['Wild berry garden','5 wood · 2 stone · 3 berries','garden']]:[['Resume','Return to the valley','resume'],['Save game','Save locally in this browser','save']];$('#modal-options').innerHTML=options.map(o=>'<button class="recipe" data-id="'+o[2]+'"><b>'+o[0]+'</b><small>'+o[1]+'</small><span>MAKE →</span></button>').join('');$('#modal-options').querySelectorAll('button').forEach(b=>b.onclick=()=>craft(b.dataset.id));}
+function craft(id){let costs={axe:[3,2],spear:[2,1],fire:[5,3],shelter:[8,4],rack:[5,2],garden:[5,2]};if(id==='resume'){closeModal();return;}if(id==='save'){saveGame();notify('Your journey has been saved.');closeModal();return;}if(player.position.y<-5&&!['axe','spear'].includes(id)){notify('There is no room to build inside the cave.');return;}let c=costs[id];if(!c)return;if(state.wood<c[0]||state.stone<c[1]||(id==='garden'&&state.berries<3)){notify(id==='garden'&&state.berries<3?'Bring three berries to plant a garden.':'Not enough materials yet.');return;}if((id==='rack'||id==='shelter'||id==='fire'||id==='garden')&&state.structures.filter(s=>s.type===id).length>=3){notify('You have built enough of those at this camp.');return;}state.wood-=c[0];state.stone-=c[1];if(id==='garden')state.berries-=3;if(id==='axe'||id==='spear'){state.tools[id]=true;equipTool(id);notify(id==='axe'?'Stone axe crafted and equipped.':'Flint-tipped spear crafted and equipped.');}else{const x=player.position.x-Math.sin(yaw)*5,z=player.position.z-Math.cos(yaw)*5;buildStructure(id,x,z,true);notify(id==='shelter'?'A hide lean-to has been built.':id==='rack'?'A storage rack is ready beside camp.':id==='garden'?'A wild berry plot has been planted. Harvest after dawn.':'A new campfire is burning.');}updateUI();saveGame();closeModal();}
 function closeModal(){menuOpen=false;$('#modal').classList.add('hidden');}
 $('#close').onclick=closeModal;$('#craft').onclick=()=>openModal('craft');$('#build').onclick=()=>openModal('build');$('#pause').onclick=()=>openModal('pause');function eatFood(){if(state.meat>0){state.meat--;state.hunger=clamp(state.hunger+38,0,100);notify('You ate raw meat.');}else if(state.berries>0){state.berries--;state.hunger=clamp(state.hunger+24,0,100);notify('You ate wild berries.');}else notify('No food in your backpack.');updateUI();}$('#eat').onclick=eatFood;function drinkWater(){if(Math.abs(player.position.x-42)<13){state.thirst=clamp(state.thirst+58,0,100);notify('You drank fresh river water.');updateUI();}else notify('Find the river to drink.');}$('#drink').onclick=drinkWater;
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
@@ -169,9 +228,9 @@ renderer.domElement.addEventListener('click',()=>{if(!menuOpen&&!locked)renderer
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;$('#prompt').textContent=locked?'':'CLICK TO ENTER THE WILDERNESS';});
 document.addEventListener('mousemove',e=>{if(!locked||menuOpen)return;yaw-=e.movementX*.0022;pitch=clamp(pitch-e.movementY*.0018,-1.05,.65);});
 function nearestResource(){let best=null,d=4.2;for(let r of resources){if(r.taken)continue;let n=r.g.position.distanceTo(player.position);if(n<d){best=r;d=n;}}return best;}
-function gather(){const nearbyPerson=tribePeople.find(n=>n.root.position.distanceTo(player.position)<3.4);if(nearbyPerson){notify(nearbyPerson.name+': '+nearbyPerson.line);return;}if(nearbyRack()){depositMaterials();return;}let r=nearestResource();if(r){r.taken=true;r.g.visible=false;state[r.type==='wood'?'wood':r.type==='stone'?'stone':'berries']++;notify('Collected '+r.type+'.');updateUI();}else notify('Move closer to a resource.');}
+function gather(){const nearbyPerson=tribePeople.find(n=>n.root.position.distanceTo(player.position)<3.4);if(nearbyPerson){notify(nearbyPerson.name+': '+nearbyPerson.line);return;}if(interactCave())return;if(nearbyRack()){depositMaterials();return;}if(harvestGarden())return;let r=nearestResource();if(r){r.taken=true;r.g.visible=false;state[r.type==='wood'?'wood':r.type==='stone'?'stone':'berries']++;notify('Collected '+r.type+'.');updateUI();}else notify('Move closer to a resource.');}
 function attack(){let target=animals.find(a=>a.g.position.distanceTo(player.position)<4.5);if(target){const damage=state.tools.spear?48:state.tools.axe?34:20;target.hp-=damage;target.g.rotation.y+=.3;if(target.hp<=0){scene.remove(target.g);animals.splice(animals.indexOf(target),1);state.kills++;state.meat=(state.meat||0)+2;state.hide=(state.hide||0)+1;notify('Hunt successful. 2 raw meat and 1 hide collected.');updateUI();}else notify('You struck the animal.');}else notify('Nothing close enough to hit.');}
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')gather();if(e.code==='KeyC')openModal('craft');if(e.code==='KeyB')openModal('build');if(e.code==='KeyF')$('#eat').click();if(e.code==='KeyR')drinkWater();if(e.code==='KeyG')withdrawMaterials();if(e.code==='Escape'&&menuOpen)closeModal();if(e.code==='Tab'){e.preventDefault();$('.right-panel').classList.toggle('panel-open');}});document.addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')gather();if(e.code==='KeyC')openModal('craft');if(e.code==='KeyB')openModal('build');if(e.code==='KeyF')$('#eat').click();if(e.code==='KeyR')drinkWater();if(e.code==='KeyG')withdrawMaterials();if(e.code==='KeyP'&&!menuOpen){if(locked)document.exitPointerLock();else renderer.domElement.requestPointerLock();}if(e.code==='Escape'&&menuOpen)closeModal();if(e.code==='Tab'){e.preventDefault();$('.right-panel').classList.toggle('panel-open');}});document.addEventListener('keyup',e=>keys[e.code]=false);
 let last=performance.now(),elapsed=0,autosave=0;function animate(now){requestAnimationFrame(animate);let dt=Math.min((now-last)/1000,.04);last=now;elapsed+=dt;state.clock+=dt*.035;if(state.clock>=24){state.clock-=24;state.day++;}state.hunger=clamp(state.hunger-dt*.055,0,100);state.thirst=clamp(state.thirst-dt*.075,0,100);if(state.hunger<=0||state.thirst<=0)state.health=clamp(state.health-dt*.45,0,100);
 const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),move=new THREE.Vector3();if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);let sprint=keys.ShiftLeft&&state.stamina>1&&move.lengthSq()>0;if(move.lengthSq())move.normalize();let speed=sprint?10:6.2;player.position.addScaledVector(move,speed*dt);player.position.x=clamp(player.position.x,-235,235);player.position.z=clamp(player.position.z,-235,235);if(move.lengthSq()>.01){player.rotation.y=Math.atan2(-move.x,-move.z);state.stamina=clamp(state.stamina-dt*18,0,100);}else state.stamina=clamp(state.stamina+dt*12,0,100);
 if(playerMixer){setPlayerMotion(move.lengthSq()===0?'Idle':sprint?'Run':'Walk');playerMixer.update(dt);}else animateCaveman(human,elapsed,move.length()*speed,sprint);tribePeople.forEach((n)=>{const t=elapsed*.22+n.phase;n.root.position.x=n.x+Math.sin(t)*.7;n.root.position.z=n.z+Math.cos(t*.8)*.7;n.root.rotation.y=Math.atan2(-Math.cos(t)*.15,Math.sin(t)*.15);if(n.mixer)n.mixer.update(dt);else animateCaveman(n.rig,elapsed+n.phase,.18,false);});let targetCam=new THREE.Vector3(player.position.x+Math.sin(yaw)*8,player.position.y+5.2,player.position.z+Math.cos(yaw)*8);camera.position.lerp(targetCam,.13);camera.lookAt(player.position.x,player.position.y+1.55,player.position.z);if(locked){camera.position.x=player.position.x+Math.sin(yaw)*.15;camera.position.z=player.position.z+Math.cos(yaw)*.15;camera.position.y=player.position.y+2.65;camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;}
@@ -190,6 +249,6 @@ animals.forEach(a=>{
    a.g.rotation.y=Math.atan2(Math.cos(a.phase)*1.5,-Math.sin(a.phase)*1.5);
  }
 });
-let night=state.clock<6||state.clock>19;let daylight=night?.22:state.clock<8?(state.clock-6)/2:state.clock>17?(19-state.clock)/2:1;sun.intensity=.35+daylight*2.8;scene.background.set(night?'#172331':'#9eb8ae');scene.fog.color.set(night?'#172331':'#9eb8ae');scene.fog.density=night?.012:.008;fireLight.intensity=2.7+Math.sin(elapsed*9)*.35;flame.scale.y=.9+Math.sin(elapsed*8)*.13;$('#objective').textContent=state.wood>=8?'Build a lean-to shelter':'Gather wood and stone';$('#hint').textContent=state.wood>=8?'You have enough wood. Craft a shelter with B.':'Explore the valley and collect what you need.';let near=nearestResource();const rackNear=nearbyRack();const personNear=tribePeople.find(n=>n.root.position.distanceTo(player.position)<3.4);$('#prompt').textContent=locked?(personNear?'E  ·  TALK TO '+personNear.name:rackNear?'E  ·  STORE ITEMS     G  ·  TAKE ITEMS':near?'E  ·  GATHER '+near.type.toUpperCase():''):'CLICK TO ENTER THE WILDERNESS';placedStructures.forEach(s=>{if(s.flame){s.flame.scale.y=.92+Math.sin(elapsed*8+s.x)*.12;s.light.intensity=2+Math.sin(elapsed*9+s.z)*.35;}});if(Math.floor(elapsed)%2===0)updateUI();autosave+=dt;if(autosave>30){autosave=0;saveGame();}renderer.render(scene,camera);}
-if(state.position&&Number.isFinite(state.position.x)&&Number.isFinite(state.position.z))player.position.set(state.position.x,0,state.position.z);updateUI();requestAnimationFrame(animate);
+let night=state.clock<6||state.clock>19;let daylight=night?.22:state.clock<8?(state.clock-6)/2:state.clock>17?(19-state.clock)/2:1;sun.intensity=.35+daylight*2.8;scene.background.set(night?'#172331':'#9eb8ae');scene.fog.color.set(night?'#172331':'#9eb8ae');scene.fog.density=night?.012:.008;fireLight.intensity=2.7+Math.sin(elapsed*9)*.35;flame.scale.y=.9+Math.sin(elapsed*8)*.13;$('#objective').textContent=state.wood>=8?'Build a lean-to shelter':'Gather wood and stone';$('#hint').textContent=state.wood>=8?'You have enough wood. Craft a shelter with B.':'Explore the valley and collect what you need.';let near=nearestResource();const rackNear=nearbyRack(),gardenNear=nearbyGarden();const personNear=tribePeople.find(n=>n.root.position.distanceTo(player.position)<3.4);const caveNear=Math.hypot(player.position.x-(player.position.y<-5?caveExit.x:caveEntrance.x),player.position.z-(player.position.y<-5?caveExit.z:caveEntrance.z))<5;$('#prompt').textContent=locked?(personNear?'E  ·  TALK TO '+personNear.name:caveNear?(player.position.y<-5?'E  ·  EXIT CAVE':'E  ·  ENTER CAVE'):rackNear?'E  ·  STORE ITEMS     G  ·  TAKE ITEMS':gardenNear?(state.day>=gardenNear.readyDay?'E  ·  HARVEST BERRIES':'BERRIES GROWING'):near?'E  ·  GATHER '+near.type.toUpperCase():''):'CLICK TO ENTER THE WILDERNESS';placedStructures.forEach(s=>{if(s.flame){s.flame.scale.y=.92+Math.sin(elapsed*8+s.x)*.12;s.light.intensity=2+Math.sin(elapsed*9+s.z)*.35;}});for(const plot of placedStructures.filter(p=>p.type==='garden'))if(plot.lastVisualDay!==state.day)renderGarden(plot);if(Math.floor(elapsed)%2===0)updateUI();autosave+=dt;if(autosave>30){autosave=0;saveGame();}renderer.render(scene,camera);}
+if(state.position&&Number.isFinite(state.position.x)&&Number.isFinite(state.position.z))player.position.set(state.position.x,Number.isFinite(state.position.y)?state.position.y:0,state.position.z);updateUI();requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
