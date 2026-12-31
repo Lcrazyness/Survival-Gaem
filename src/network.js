@@ -28,6 +28,7 @@ export class SurvivalNetwork {
     this.lastSent = 0;
     this.retryTimer = null;
     this.closedByUser = false;
+    this.roomFull = false;
   }
 
   connect() {
@@ -36,6 +37,7 @@ export class SurvivalNetwork {
       return;
     }
     this.closedByUser = false;
+    this.roomFull = false;
     this.onStatus('connecting');
     let address;
     try {
@@ -74,6 +76,8 @@ export class SurvivalNetwork {
       } else if (message.type === 'player:left') {
         this.onPlayerLeft(message.id);
       } else if (message.type === 'room:full') {
+        this.roomFull = true;
+        this.closedByUser = true;
         this.onStatus('full');
         this.socket?.close();
       } else if (message.type === 'error') {
@@ -83,9 +87,9 @@ export class SurvivalNetwork {
 
     this.socket.addEventListener('close', () => {
       this.id = null;
-      this.onStatus('offline');
+      this.onStatus(this.roomFull ? 'full' : 'offline');
       this.onPlayers([]);
-      this.scheduleReconnect();
+      if (!this.roomFull) this.scheduleReconnect();
     });
 
     this.socket.addEventListener('error', () => this.onStatus('offline'));

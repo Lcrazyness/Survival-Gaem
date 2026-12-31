@@ -29,6 +29,11 @@ jobs:
           blender --background --python tools/blender/generate_models.py
           blender --background --python tools/blender/generate_wildlife.py
           blender --background --python tools/blender/rig_uploaded_character.py
+      - name: Validate browser and realtime JavaScript
+        run: |
+          node --check src/main.js
+          node --check src/network.js
+          node --check server/server.js
       - name: Install JavaScript dependencies
         run: npm install
       - name: Build browser game

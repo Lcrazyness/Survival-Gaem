@@ -33,10 +33,12 @@ function finite(value, fallback = 0) {
   return Number.isFinite(number) ? Math.max(-250, Math.min(250, number)) : fallback;
 }
 function removePlayer(player) {
-  if (!player?.room) return;
+  if (!player?.room || player.removed) return;
+  player.removed = true;
   const room = rooms.get(player.room);
   if (!room) return;
   room.players.delete(player.id);
+  player.room = null;
   broadcast(room, { type: 'player:left', id: player.id });
   if (!room.players.size) rooms.delete(player.room);
 }
