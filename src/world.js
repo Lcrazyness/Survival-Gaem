@@ -23,6 +23,7 @@ export function addPrehistoricWorldDetails(THREE, scene, rand) {
     grass.setMatrixAt(grassCount++, dummy.matrix);
   }
   grass.count = grassCount;
+  grass.instanceMatrix.needsUpdate = true;
   grass.castShadow = false;
   grass.receiveShadow = true;
   scene.add(grass);
@@ -49,6 +50,7 @@ export function addPrehistoricWorldDetails(THREE, scene, rand) {
     }
   }
   fernMesh.count = fernCount;
+  fernMesh.instanceMatrix.needsUpdate = true;
   scene.add(fernMesh);
 
   const shrubGeometry = new THREE.IcosahedronGeometry(.48, 1);
@@ -69,6 +71,7 @@ export function addPrehistoricWorldDetails(THREE, scene, rand) {
     shrubs.setMatrixAt(shrubCount++, dummy.matrix);
   }
   shrubs.count = shrubCount;
+  shrubs.instanceMatrix.needsUpdate = true;
   shrubs.castShadow = true;
   shrubs.receiveShadow = true;
   scene.add(shrubs);
