@@ -31,30 +31,137 @@ const firepit=new THREE.Mesh(new THREE.CircleGeometry(1.25,24),new THREE.MeshSta
 for(let i=0;i<9;i++){let a=i/9*Math.PI*2;let log=new THREE.Mesh(new THREE.CylinderGeometry(.12,.15,1.5,6),mats.wood);log.rotation.z=Math.PI/2;log.rotation.y=a;log.position.set(Math.cos(a)*.6,.25,Math.sin(a)*.6);camp.add(log);}
 const flame=new THREE.Mesh(new THREE.ConeGeometry(.42,1.45,8),mats.fire);flame.position.y=.8;camp.add(flame);const fireLight=new THREE.PointLight(0xff762b,3,16);fireLight.position.y=1.3;camp.add(fireLight);
 const player=new THREE.Group();scene.add(player);let human=createCavemanCharacter({seed:7,name:'Player'});player.add(human.root);player.position.set(0,0,0);
+let heldTool=null;
+function equipTool(type){
+ if(heldTool){player.remove(heldTool);heldTool=null;}
+ if(!type)return;
+ const grip=new THREE.Group();grip.name='Held '+type;
+ const handle=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,type==='spear'?1.65:.72,8),mats.wood);
+ handle.position.y=type==='spear'?.18:-.05;handle.castShadow=true;grip.add(handle);
+ if(type==='axe'){
+   const blade=new THREE.Mesh(new THREE.DodecahedronGeometry(.19,1),new THREE.MeshStandardMaterial({color:0x8a9189,roughness:.8}));
+   blade.scale.set(1.05,.76,.48);blade.position.set(.12,.27,0);blade.castShadow=true;grip.add(blade);
+   grip.position.set(.55,1.1,-.12);grip.rotation.z=-.2;
+ }else{
+   const tip=new THREE.Mesh(new THREE.ConeGeometry(.09,.28,6),new THREE.MeshStandardMaterial({color:0xb0b5a7,roughness:.7}));
+   tip.position.y=1.05;tip.castShadow=true;grip.add(tip);
+   grip.position.set(.5,.8,-.2);grip.rotation.x=-Math.PI/2;
+ }
+ player.add(grip);heldTool=grip;
+}
+
 let playerMixer=null,playerActions={},currentPlayerAction=null;
 function setPlayerMotion(name){if(!playerMixer)return;const next=playerActions[name]||playerActions.Idle||Object.values(playerActions)[0];if(!next||next===currentPlayerAction)return;if(currentPlayerAction)currentPlayerAction.fadeOut(.18);next.reset().fadeIn(.18).play();currentPlayerAction=next;}
 new GLTFLoader().load(import.meta.env.BASE_URL+'models/survivor.glb',g=>{player.remove(human.root);g.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});human={root:g.scene,joints:null};player.add(g.scene);if(g.animations?.length){playerMixer=new THREE.AnimationMixer(g.scene);for(const clip of g.animations){const key=clip.name.toLowerCase();const name=key.includes('run')?'Run':key.includes('walk')?'Walk':'Idle';playerActions[name]=playerMixer.clipAction(clip);}setPlayerMotion('Idle');}},undefined,()=>{});
-const animals=[];function makeAnimal(x,z,kind='boar'){const g=new THREE.Group();const fur=new THREE.MeshStandardMaterial({color:kind==='boar'?0x554035:0x8d806d,roughness:1});function blob(pos,sc){let m=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),fur);m.position.set(...pos);m.scale.set(...sc);m.castShadow=true;g.add(m);}blob([0,.95,0],[.75,.5,.42]);blob([.63,1.08,.02],[.34,.35,.32]);for(let s of [-1,1])for(let z0 of [-.25,.25])blob([s*.42,.38,z0],[.14,.4,.15]);if(kind==='boar'){let tusk=new THREE.Mesh(new THREE.ConeGeometry(.1,.36,7),new THREE.MeshStandardMaterial({color:0xe4d7b7}));tusk.position.set(.85,.95,.2);tusk.rotation.z=-.6;g.add(tusk);}g.position.set(x,0,z);scene.add(g);animals.push({g,x,z,phase:rand()*6,kind,hp:kind==='boar'?55:35});}
+const animals=[];function makeAnimal(x,z,kind='boar'){const g=new THREE.Group();const fur=new THREE.MeshStandardMaterial({color:kind==='boar'?0x554035:0x8d806d,roughness:1});function blob(pos,sc){let m=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),fur);m.position.set(...pos);m.scale.set(...sc);m.castShadow=true;g.add(m);}blob([0,.95,0],[.75,.5,.42]);blob([.63,1.08,.02],[.34,.35,.32]);for(let s of [-1,1])for(let z0 of [-.25,.25])blob([s*.42,.38,z0],[.14,.4,.15]);if(kind==='boar'){let tusk=new THREE.Mesh(new THREE.ConeGeometry(.1,.36,7),new THREE.MeshStandardMaterial({color:0xe4d7b7}));tusk.position.set(.85,.95,.2);tusk.rotation.z=-.6;g.add(tusk);}g.position.set(x,0,z);scene.add(g);animals.push({g,x,z,phase:rand()*6,kind,hp:kind==='boar'?55:35,attackCooldown:0});}
 for(let i=0;i<9;i++){let a=rand()*6.28,r=24+rand()*95;makeAnimal(Math.cos(a)*r,Math.sin(a)*r,i%3?'boar':'deer');}
 const tribePeople=[
 {name:'Mara',line:'The river keeps the valley alive. Drink before the sun gets high.',x:7,z:7,phase:0,rig:createCavemanCharacter({seed:21,name:'Mara',hairStyle:'braids',outfit:1,cloth:0x7b5540,accessory:0,beard:false})},
 {name:'Bruk',line:'Flint makes a sharp edge. Bring stone and wood to the camp.',x:-7,z:4,phase:2,rig:createCavemanCharacter({seed:32,name:'Bruk',hairStyle:'shaggy',outfit:2,cloth:0x586044,accessory:2,beard:true})},
 {name:'Oru',line:'The boars are dangerous when cornered. A spear will help.',x:3,z:-8,phase:4,rig:createCavemanCharacter({seed:43,name:'Oru',hairStyle:'topknot',outfit:3,cloth:0x80613c,accessory:1,beard:true})}
 ].map(n=>{n.root=n.rig.root;n.root.position.set(n.x,0,n.z);scene.add(n.root);return n;});
-let state={health:100,hunger:100,thirst:100,stamina:100,wood:0,stone:0,berries:2,meat:0,hide:0,tools:{},day:1,clock:8,inventory:[],selected:0,mode:'survival',kills:0};try{const saved=JSON.parse(localStorage.getItem('survival-gaem-save')||'null');if(saved&&typeof saved==='object')state={...state,...saved,tools:{...state.tools,...(saved.tools||{})}};}catch{}let keys={};let yaw=0,pitch=-.2,velocity=new THREE.Vector3(),locked=false,menuOpen=false;
+let state={health:100,hunger:100,thirst:100,stamina:100,wood:0,stone:0,berries:2,meat:0,hide:0,tools:{},storage:{wood:0,stone:0,berries:0,meat:0,hide:0},structures:[],day:1,clock:8,inventory:[],selected:0,mode:'survival',kills:0};try{const saved=JSON.parse(localStorage.getItem('survival-gaem-save')||'null');if(saved&&typeof saved==='object')state={...state,...saved,tools:{...state.tools,...(saved.tools||{})},storage:{...state.storage,...(saved.storage||{})},structures:Array.isArray(saved.structures)?saved.structures:[]};}catch{}let keys={};let yaw=0,pitch=-.2,velocity=new THREE.Vector3(),locked=false,menuOpen=false;
 const ui=document.createElement('div');ui.className='hud';ui.innerHTML=`
 <div class="top"><div class="brand"><span class="brand-mark">S</span><div><b>SURVIVAL GAEM</b><small>THE FIRST AGE</small></div></div><div class="day">DAY <b id="day">01</b><span id="time">08:00</span></div><button id="pause" class="icon-btn">Ⅱ</button></div>
 <div class="vitals"><div class="vital"><span>♥</span><div><label>HEALTH</label><i><em id="healthbar"></em></i></div><b id="healthnum">100</b></div><div class="vital"><span>⌁</span><div><label>HUNGER</label><i><em id="hungerbar"></em></i></div><b id="hungernum">100</b></div><div class="vital"><span>◉</span><div><label>THIRST</label><i><em id="thirstbar"></em></i></div><b id="thirstnum">100</b></div><div class="vital"><span>ϟ</span><div><label>STAMINA</label><i><em id="staminabar"></em></i></div><b id="staminanum">100</b></div></div>
 <div class="bottom-left"><div class="objective"><small>YOUR JOURNEY</small><b id="objective">Gather wood and stone</b><span id="hint">Find resources scattered through the valley.</span></div><div class="hotbar" id="hotbar"><div class="slot active"><small>1</small>🪓<label>STONE AXE</label></div><div class="slot"><small>2</small>🪨<label>STONE</label></div><div class="slot"><small>3</small>🫐<label>BERRIES</label></div><div class="slot"><small>4</small>🪵<label>WOOD</label></div><div class="slot"><small>5</small>✦<label>HAND</label></div></div></div>
-<div class="right-panel"><div class="panel-title">BACKPACK <span id="weight">0 / 40</span></div><div class="inventory-grid" id="inventory"></div><div class="panel-title">FIELD NOTES</div><p>Gather materials, craft tools, build shelter, and survive the wild.</p><button class="action" id="craft">CRAFTING <kbd>C</kbd></button><button class="action" id="build">BUILD CAMP <kbd>B</kbd></button><button class="action" id="eat">EAT FOOD <kbd>F</kbd></button><button class="action" id="drink">DRINK WATER <kbd>R</kbd></button></div>
+<div class="right-panel"><div class="panel-title">BACKPACK <span id="weight">0 / 40</span></div><div class="inventory-grid" id="inventory"></div><div class="panel-title">FIELD NOTES</div><p id="fieldnotes">Gather materials, craft tools, build shelter, and survive the wild.</p><button class="action" id="craft">CRAFTING <kbd>C</kbd></button><button class="action" id="build">BUILD CAMP <kbd>B</kbd></button><button class="action" id="eat">EAT FOOD <kbd>F</kbd></button><button class="action" id="drink">DRINK WATER <kbd>R</kbd></button></div>
 <div class="center-reticle"><span></span></div><div class="prompt" id="prompt">CLICK TO ENTER THE WILDERNESS</div><div class="toast" id="toast"></div>
 <div class="modal hidden" id="modal"><div class="modal-card"><button class="close" id="close">×</button><div class="eyebrow">SURVIVOR'S KNOWLEDGE</div><h2 id="modal-title">Crafting</h2><p id="modal-desc">Use gathered materials to make useful things.</p><div id="modal-options"></div></div></div>
 <div class="crosshair-note">WASD MOVE <span>·</span> SHIFT SPRINT <span>·</span> E GATHER <span>·</span> CLICK ATTACK <span>·</span> TAB INVENTORY</div>`;
 $('#game').appendChild(ui);
 const toast=$('#toast');let toastTimer;function notify(t){toast.textContent=t;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),2200);}
-function updateUI(){for(let k of ['health','hunger','thirst','stamina']){$('#'+k+'bar').style.width=state[k]+'%';$('#'+k+'num').textContent=Math.round(state[k]);}$('#day').textContent=String(state.day).padStart(2,'0');let h=Math.floor(state.clock),m=Math.floor((state.clock-h)*60);$('#time').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');$('#inventory').innerHTML=[['🪵','Wood',state.wood],['🪨','Stone',state.stone],['🫐','Berries',state.berries],['🥩','Meat',state.meat||0],['🦴','Hide',state.hide||0]].map(v=>'<div class="inv-item"><span>'+v[0]+'</span><b>'+v[1]+'</b><strong>'+v[2]+'</strong></div>').join('');$('#weight').textContent=(state.wood+state.stone+state.berries+(state.meat||0)+(state.hide||0))+' / 40';}
+
+const placedStructures=[];
+const storageKeys=['wood','stone','berries','meat','hide'];
+function makeStructureBox(parent,name,size,pos,mat,rot=0){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(...size),mat);m.name=name;m.position.set(...pos);m.rotation.z=rot;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+function makeStructurePole(parent,name,a,b,r,mat){
+ const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start);
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.82,r,delta.length(),8),mat);
+ m.name=name;m.position.copy(start.add(end).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+function buildStructure(type,x,z,save=true){
+ const group=new THREE.Group();group.name='Built '+type;group.position.set(x,0,z);
+ const rope=new THREE.MeshStandardMaterial({color:0x453327,roughness:1});
+ const hideMat=new THREE.MeshStandardMaterial({color:type==='shelter'?0x5c4934:0x6a5236,roughness:1});
+ if(type==='shelter'){
+   for(const side of [-1,1]){
+     makeStructurePole(group,'Shelter front post',[side*1.45,0,.95],[side*1.45,2.05,.95],.105,mats.wood);
+     makeStructurePole(group,'Shelter rear post',[side*1.45,0,-1.25],[side*1.45,1.35,-1.25],.095,mats.wood);
+     makeStructurePole(group,'Roof rafter',[side*1.45,2.02,.95],[side*1.45,1.37,-1.25],.075,mats.bark);
+   }
+   makeStructurePole(group,'Front crossbar',[-1.55,2.03,.95],[1.55,2.03,.95],.085,mats.wood);
+   makeStructurePole(group,'Rear crossbar',[-1.55,1.35,-1.25],[1.55,1.35,-1.25],.075,mats.wood);
+   const roof=makeStructureBox(group,'Layered hide roof',[3.25,.13,2.55],[0,1.8,-.12],hideMat);
+   roof.rotation.x=.29;
+   for(let i=0;i<5;i++){
+     const strip=makeStructureBox(group,'Roof stitched hide panel',[.61,.045,2.48],[-1.22+i*.61,1.88,-.12],i%2?hideMat:rope);
+     strip.rotation.x=.29;
+   }
+   makeStructureBox(group,'Sleeping reed mat',[1.55,.09,1.35],[0,.08,-.18],new THREE.MeshStandardMaterial({color:0x89754e,roughness:1}));
+   for(let i=0;i<4;i++)makeStructurePole(group,'Mat binding',[-.7+i*.46,.14,-.82],[-.7+i*.46,.14,.47],.018,rope);
+ }else if(type==='rack'){
+   for(const side of [-1,1]){
+     makeStructurePole(group,'Rack upright',[side*.82,0,0],[side*.82,2.1,0],.075,mats.wood);
+     makeStructurePole(group,'Rack foot',[side*1.05,.08,.0],[side*.82,.08,.5],.07,mats.bark);
+     makeStructurePole(group,'Rack side brace',[side*.82,.15,.48],[side*.82,1.85,0],.045,mats.bark);
+   }
+   for(const y of [.55,1.15,1.78]){
+     makeStructurePole(group,'Storage shelf pole',[-.88,y,0],[.88,y,0],.055,mats.wood);
+     makeStructureBox(group,'Rack shelf',[1.72,.09,.56],[0,y-.11,.22],mats.bark);
+   }
+   for(let i=0;i<3;i++){
+     const hideRoll=makeStructureBox(group,'Stored hide bundle',[.42,.2,.25],[-.52+i*.52,1.36,.18],hideMat);
+     hideRoll.rotation.z=(i-1)*.08;
+   }
+   makeStructurePole(group,'Rack top beam',[-.92,2.08,0],[.92,2.08,0],.06,mats.wood);
+   makeStructureBox(group,'Rack hanging strap',[.08,.52,.045],[.56,1.54,-.1],rope);
+ }else if(type==='fire'){
+   const base=new THREE.Mesh(new THREE.CircleGeometry(1.05,20),new THREE.MeshStandardMaterial({color:0x29221b,roughness:1}));
+   base.rotation.x=-Math.PI/2;base.position.y=.06;base.receiveShadow=true;group.add(base);
+   for(let i=0;i<11;i++){
+     const a=i/11*Math.PI*2;const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.23,1),mats.rock);
+     rock.position.set(Math.cos(a)*.84,.2,Math.sin(a)*.84);rock.scale.set(1,.72,.9);rock.castShadow=true;group.add(rock);
+   }
+   for(let i=0;i<3;i++){
+     const log=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,1.35,7),mats.wood);
+     log.rotation.z=Math.PI/2;log.rotation.y=i*Math.PI/3;log.position.set(0,.27,(i-1)*.18);log.castShadow=true;group.add(log);
+   }
+   const flameMesh=new THREE.Mesh(new THREE.ConeGeometry(.37,1.1,9),mats.fire);flameMesh.position.y=.85;group.add(flameMesh);
+   const light=new THREE.PointLight(0xff762b,2.2,13);light.position.y=1.15;group.add(light);
+   placedStructures.push({type,group,x,z,flame:flameMesh,light});
+   scene.add(group);
+   if(save)state.structures.push({type,x,z});
+   return group;
+ }
+ scene.add(group);placedStructures.push({type,group,x,z});
+ if(save)state.structures.push({type,x,z});
+ return group;
+}
+for(const built of state.structures)if(built&&['shelter','rack','fire'].includes(built.type)&&Number.isFinite(built.x)&&Number.isFinite(built.z))buildStructure(built.type,built.x,built.z,false);
+function nearbyRack(){return placedStructures.find(s=>s.type==='rack'&&s.group.position.distanceTo(player.position)<4.5);}
+function depositMaterials(){
+ const rack=nearbyRack();if(!rack){notify('Build a storage rack first.');return;}
+ let moved=0;for(const key of storageKeys){const amount=state[key]||0;state.storage[key]=(state.storage[key]||0)+amount;state[key]=0;moved+=amount;}
+ if(moved===0)notify('Your backpack is already empty of materials.');else notify('Stored '+moved+' items in the camp rack.');
+ updateUI();saveGame();
+}
+function withdrawMaterials(){
+ const rack=nearbyRack();if(!rack){notify('Stand beside your storage rack to take items.');return;}
+ let room=Math.max(0,40-storageKeys.reduce((sum,key)=>sum+(state[key]||0),0)),moved=0;
+ for(const key of storageKeys){const amount=Math.min(room,state.storage[key]||0);state[key]=(state[key]||0)+amount;state.storage[key]=(state.storage[key]||0)-amount;room-=amount;moved+=amount;if(room<=0)break;}
+ if(moved===0)notify('The rack is empty or your backpack is full.');else notify('Took '+moved+' items from storage.');
+ updateUI();saveGame();
+}
+function saveGame(){
+ try{localStorage.setItem('survival-gaem-save',JSON.stringify({...state,position:{x:player.position.x,z:player.position.z}}));}catch{}
+}
+
+function updateUI(){for(let k of ['health','hunger','thirst','stamina']){$('#'+k+'bar').style.width=state[k]+'%';$('#'+k+'num').textContent=Math.round(state[k]);}$('#day').textContent=String(state.day).padStart(2,'0');let h=Math.floor(state.clock),m=Math.floor((state.clock-h)*60);$('#time').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');$('#inventory').innerHTML=[['🪵','Wood',state.wood],['🪨','Stone',state.stone],['🫐','Berries',state.berries],['🥩','Meat',state.meat||0],['🦴','Hide',state.hide||0]].map(v=>'<div class="inv-item"><span>'+v[0]+'</span><b>'+v[1]+'</b><strong>'+v[2]+'</strong></div>').join('');$('#weight').textContent=(state.wood+state.stone+state.berries+(state.meat||0)+(state.hide||0))+' / 40';$('#fieldnotes').textContent=nearbyRack()?'Camp storage: E deposits all materials · G takes items.':'Build a storage rack to keep materials at camp. Press E nearby to store, G to withdraw.';}
 function openModal(type){menuOpen=true;document.exitPointerLock?.();$('#modal').classList.remove('hidden');$('#modal-title').textContent=type==='craft'?'Crafting':type==='build'?'Build a shelter':'Survival paused';$('#modal-desc').textContent=type==='build'?'Choose a structure to place near your camp.':'Turn gathered materials into the tools that keep you alive.';let options=type==='craft'?[['Stone axe','3 wood · 2 stone','axe'],['Spear','2 wood · 1 stone','spear'],['Campfire','5 wood · 3 stone','fire']]:type==='build'?[['Lean-to shelter','8 wood · 4 stone','shelter'],['Storage rack','5 wood · 2 stone','rack']]:[['Resume','Return to the valley','resume'],['Save game','Save locally in this browser','save']];$('#modal-options').innerHTML=options.map(o=>'<button class="recipe" data-id="'+o[2]+'"><b>'+o[0]+'</b><small>'+o[1]+'</small><span>MAKE →</span></button>').join('');$('#modal-options').querySelectorAll('button').forEach(b=>b.onclick=()=>craft(b.dataset.id));}
-function craft(id){let costs={axe:[3,2],spear:[2,1],fire:[5,3],shelter:[8,4],rack:[5,2]};if(id==='resume'){closeModal();return;}if(id==='save'){localStorage.setItem('survival-gaem-save',JSON.stringify({...state,position:{x:player.position.x,z:player.position.z}}));notify('Your journey has been saved.');closeModal();return;}let c=costs[id];if(state.wood<c[0]||state.stone<c[1]){notify('Not enough materials yet.');return;}state.wood-=c[0];state.stone-=c[1];if(id==='axe'||id==='spear'){state.tools[id]=true;notify(id==='axe'?'Stone axe crafted and ready.':'Flint-tipped spear crafted and ready.');}else if(id==='fire'){notify('A new campfire is ready to place.');camp.scale.setScalar(1.3);}else if(id==='shelter'){let hut=new THREE.Group();let roof=new THREE.Mesh(new THREE.ConeGeometry(3.2,3,4),mats.wood);roof.position.y=2.7;roof.rotation.y=Math.PI/4;hut.add(roof);hut.position.set(player.position.x+4,0,player.position.z+3);scene.add(hut);notify('Shelter built. A safer night awaits.');}else if(id==='rack'){notify('Storage rack crafted.');}else{notify(id==='axe'?'Stone axe crafted.':'Spear crafted.');}updateUI();}
+function craft(id){let costs={axe:[3,2],spear:[2,1],fire:[5,3],shelter:[8,4],rack:[5,2]};if(id==='resume'){closeModal();return;}if(id==='save'){saveGame();notify('Your journey has been saved.');closeModal();return;}let c=costs[id];if(!c)return;if(state.wood<c[0]||state.stone<c[1]){notify('Not enough materials yet.');return;}if((id==='rack'||id==='shelter'||id==='fire')&&state.structures.filter(s=>s.type===id).length>=3){notify('You have built enough of those at this camp.');return;}state.wood-=c[0];state.stone-=c[1];if(id==='axe'||id==='spear'){state.tools[id]=true;equipTool(id);notify(id==='axe'?'Stone axe crafted and equipped.':'Flint-tipped spear crafted and equipped.');}else{const x=player.position.x-Math.sin(yaw)*5,z=player.position.z-Math.cos(yaw)*5;buildStructure(id,x,z,true);notify(id==='shelter'?'A hide lean-to has been built.':id==='rack'?'A storage rack is ready beside camp.':'A new campfire is burning.');}updateUI();saveGame();closeModal();}
 function closeModal(){menuOpen=false;$('#modal').classList.add('hidden');}
 $('#close').onclick=closeModal;$('#craft').onclick=()=>openModal('craft');$('#build').onclick=()=>openModal('build');$('#pause').onclick=()=>openModal('pause');function eatFood(){if(state.meat>0){state.meat--;state.hunger=clamp(state.hunger+38,0,100);notify('You ate raw meat.');}else if(state.berries>0){state.berries--;state.hunger=clamp(state.hunger+24,0,100);notify('You ate wild berries.');}else notify('No food in your backpack.');updateUI();}$('#eat').onclick=eatFood;function drinkWater(){if(Math.abs(player.position.x-42)<13){state.thirst=clamp(state.thirst+58,0,100);notify('You drank fresh river water.');updateUI();}else notify('Find the river to drink.');}$('#drink').onclick=drinkWater;
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
@@ -62,13 +169,27 @@ renderer.domElement.addEventListener('click',()=>{if(!menuOpen&&!locked)renderer
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;$('#prompt').textContent=locked?'':'CLICK TO ENTER THE WILDERNESS';});
 document.addEventListener('mousemove',e=>{if(!locked||menuOpen)return;yaw-=e.movementX*.0022;pitch=clamp(pitch-e.movementY*.0018,-1.05,.65);});
 function nearestResource(){let best=null,d=4.2;for(let r of resources){if(r.taken)continue;let n=r.g.position.distanceTo(player.position);if(n<d){best=r;d=n;}}return best;}
-function gather(){const nearbyPerson=tribePeople.find(n=>n.root.position.distanceTo(player.position)<3.4);if(nearbyPerson){notify(nearbyPerson.name+': '+nearbyPerson.line);return;}let r=nearestResource();if(r){r.taken=true;r.g.visible=false;state[r.type==='wood'?'wood':r.type==='stone'?'stone':'berries']++;notify('Collected '+r.type+'.');updateUI();}else notify('Move closer to a resource.');}
+function gather(){const nearbyPerson=tribePeople.find(n=>n.root.position.distanceTo(player.position)<3.4);if(nearbyPerson){notify(nearbyPerson.name+': '+nearbyPerson.line);return;}if(nearbyRack()){depositMaterials();return;}let r=nearestResource();if(r){r.taken=true;r.g.visible=false;state[r.type==='wood'?'wood':r.type==='stone'?'stone':'berries']++;notify('Collected '+r.type+'.');updateUI();}else notify('Move closer to a resource.');}
 function attack(){let target=animals.find(a=>a.g.position.distanceTo(player.position)<4.5);if(target){const damage=state.tools.spear?48:state.tools.axe?34:20;target.hp-=damage;target.g.rotation.y+=.3;if(target.hp<=0){scene.remove(target.g);animals.splice(animals.indexOf(target),1);state.kills++;state.meat=(state.meat||0)+2;state.hide=(state.hide||0)+1;notify('Hunt successful. 2 raw meat and 1 hide collected.');updateUI();}else notify('You struck the animal.');}else notify('Nothing close enough to hit.');}
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')gather();if(e.code==='KeyC')openModal('craft');if(e.code==='KeyB')openModal('build');if(e.code==='KeyF')$('#eat').click();if(e.code==='KeyR')drinkWater();if(e.code==='Escape'&&menuOpen)closeModal();if(e.code==='Tab'){e.preventDefault();$('.right-panel').classList.toggle('panel-open');}});document.addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')gather();if(e.code==='KeyC')openModal('craft');if(e.code==='KeyB')openModal('build');if(e.code==='KeyF')$('#eat').click();if(e.code==='KeyR')drinkWater();if(e.code==='KeyG')withdrawMaterials();if(e.code==='Escape'&&menuOpen)closeModal();if(e.code==='Tab'){e.preventDefault();$('.right-panel').classList.toggle('panel-open');}});document.addEventListener('keyup',e=>keys[e.code]=false);
 let last=performance.now(),elapsed=0,autosave=0;function animate(now){requestAnimationFrame(animate);let dt=Math.min((now-last)/1000,.04);last=now;elapsed+=dt;state.clock+=dt*.035;if(state.clock>=24){state.clock-=24;state.day++;}state.hunger=clamp(state.hunger-dt*.055,0,100);state.thirst=clamp(state.thirst-dt*.075,0,100);if(state.hunger<=0||state.thirst<=0)state.health=clamp(state.health-dt*.45,0,100);
 const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),move=new THREE.Vector3();if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);let sprint=keys.ShiftLeft&&state.stamina>1&&move.lengthSq()>0;if(move.lengthSq())move.normalize();let speed=sprint?10:6.2;player.position.addScaledVector(move,speed*dt);player.position.x=clamp(player.position.x,-235,235);player.position.z=clamp(player.position.z,-235,235);if(move.lengthSq()>.01){player.rotation.y=Math.atan2(-move.x,-move.z);state.stamina=clamp(state.stamina-dt*18,0,100);}else state.stamina=clamp(state.stamina+dt*12,0,100);
 if(playerMixer){setPlayerMotion(move.lengthSq()===0?'Idle':sprint?'Run':'Walk');playerMixer.update(dt);}else animateCaveman(human,elapsed,move.length()*speed,sprint);tribePeople.forEach((n)=>{const t=elapsed*.22+n.phase;n.root.position.x=n.x+Math.sin(t)*.7;n.root.position.z=n.z+Math.cos(t*.8)*.7;n.root.rotation.y=Math.atan2(-Math.cos(t)*.15,Math.sin(t)*.15);animateCaveman(n.rig,elapsed+n.phase,.18,false);});let targetCam=new THREE.Vector3(player.position.x+Math.sin(yaw)*8,player.position.y+5.2,player.position.z+Math.cos(yaw)*8);camera.position.lerp(targetCam,.13);camera.lookAt(player.position.x,player.position.y+1.55,player.position.z);if(locked){camera.position.x=player.position.x+Math.sin(yaw)*.15;camera.position.z=player.position.z+Math.cos(yaw)*.15;camera.position.y=player.position.y+2.65;camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;}
-animals.forEach(a=>{a.phase+=dt*.8;a.g.position.x=a.x+Math.sin(a.phase)*2.2;a.g.position.z=a.z+Math.cos(a.phase*.7)*2.2;a.g.rotation.y=Math.atan2(Math.cos(a.phase)*1.5,-Math.sin(a.phase)*1.5);});
-let night=state.clock<6||state.clock>19;let daylight=night?.22:state.clock<8?(state.clock-6)/2:state.clock>17?(19-state.clock)/2:1;sun.intensity=.35+daylight*2.8;scene.background.set(night?'#172331':'#9eb8ae');scene.fog.color.set(night?'#172331':'#9eb8ae');scene.fog.density=night?.012:.008;fireLight.intensity=2.7+Math.sin(elapsed*9)*.35;flame.scale.y=.9+Math.sin(elapsed*8)*.13;$('#objective').textContent=state.wood>=8?'Build a lean-to shelter':'Gather wood and stone';$('#hint').textContent=state.wood>=8?'You have enough wood. Craft a shelter with B.':'Explore the valley and collect what you need.';let near=nearestResource();$('#prompt').textContent=locked?(near?'E  ·  GATHER '+near.type.toUpperCase():''):'CLICK TO ENTER THE WILDERNESS';if(Math.floor(elapsed)%2===0)updateUI();autosave+=dt;if(autosave>30){autosave=0;try{localStorage.setItem('survival-gaem-save',JSON.stringify({...state,position:{x:player.position.x,z:player.position.z}}));}catch{}}renderer.render(scene,camera);}
+animals.forEach(a=>{
+ a.phase+=dt*.8;a.attackCooldown=Math.max(0,a.attackCooldown-dt);
+ const dx=player.position.x-a.g.position.x,dz=player.position.z-a.g.position.z,dist=Math.hypot(dx,dz);
+ if(a.kind==='boar'&&dist<15){
+   if(dist>1.8){const vx=dx/(dist||1),vz=dz/(dist||1);a.g.position.x+=vx*3.1*dt;a.g.position.z+=vz*3.1*dt;a.x=a.g.position.x;a.z=a.g.position.z;}
+   else if(a.attackCooldown<=0){state.health=clamp(state.health-9,0,100);a.attackCooldown=1.8;notify('A wild boar gored you!');if(state.health<=0){state.health=55;state.hunger=clamp(state.hunger-12,0,100);state.thirst=clamp(state.thirst-12,0,100);player.position.set(4,0,5);notify('You were knocked down and woke beside the campfire.');}}
+   a.g.rotation.y=-Math.atan2(dz,dx);
+ }else if(a.kind==='deer'&&dist<12){
+   const vx=-dx/(dist||1),vz=-dz/(dist||1);a.g.position.x+=vx*4.2*dt;a.g.position.z+=vz*4.2*dt;a.x=a.g.position.x;a.z=a.g.position.z;a.g.rotation.y=-Math.atan2(vz,vx);
+ }else{
+   a.g.position.x=a.x+Math.sin(a.phase)*2.2;
+   a.g.position.z=a.z+Math.cos(a.phase*.7)*2.2;
+   a.g.rotation.y=Math.atan2(Math.cos(a.phase)*1.5,-Math.sin(a.phase)*1.5);
+ }
+});
+let night=state.clock<6||state.clock>19;let daylight=night?.22:state.clock<8?(state.clock-6)/2:state.clock>17?(19-state.clock)/2:1;sun.intensity=.35+daylight*2.8;scene.background.set(night?'#172331':'#9eb8ae');scene.fog.color.set(night?'#172331':'#9eb8ae');scene.fog.density=night?.012:.008;fireLight.intensity=2.7+Math.sin(elapsed*9)*.35;flame.scale.y=.9+Math.sin(elapsed*8)*.13;$('#objective').textContent=state.wood>=8?'Build a lean-to shelter':'Gather wood and stone';$('#hint').textContent=state.wood>=8?'You have enough wood. Craft a shelter with B.':'Explore the valley and collect what you need.';let near=nearestResource();const rackNear=nearbyRack();const personNear=tribePeople.find(n=>n.root.position.distanceTo(player.position)<3.4);$('#prompt').textContent=locked?(personNear?'E  ·  TALK TO '+personNear.name:rackNear?'E  ·  STORE ITEMS     G  ·  TAKE ITEMS':near?'E  ·  GATHER '+near.type.toUpperCase():''):'CLICK TO ENTER THE WILDERNESS';placedStructures.forEach(s=>{if(s.flame){s.flame.scale.y=.92+Math.sin(elapsed*8+s.x)*.12;s.light.intensity=2+Math.sin(elapsed*9+s.z)*.35;}});if(Math.floor(elapsed)%2===0)updateUI();autosave+=dt;if(autosave>30){autosave=0;saveGame();}renderer.render(scene,camera);}
 if(state.position&&Number.isFinite(state.position.x)&&Number.isFinite(state.position.z))player.position.set(state.position.x,0,state.position.z);updateUI();requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
